@@ -5,7 +5,7 @@ local encoding = require 'encoding'
 encoding.default = 'CP1251'
 local u8 = encoding.UTF8
 
-local SCRIPT_VERSION = "1.0"
+local SCRIPT_VERSION = "1.1"
 local VERSION_URL = "https://raw.githubusercontent.com/vstretimsyazavtra/farmhelpersir/main/version.json"
 
 local cyr_font = nil
