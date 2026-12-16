@@ -5,6 +5,9 @@ local encoding = require 'encoding'
 encoding.default = 'CP1251'
 local u8 = encoding.UTF8
 
+local SCRIPT_VERSION = "1.0"
+local VERSION_URL = "https://raw.githubusercontent.com/vstretimsyazavtra/farmhelpersir/main/version.json"
+
 local cyr_font = nil
 local cyr_font_loaded = false
 
@@ -62,11 +65,6 @@ local wh_enabled = true
 local id_render_enabled = false
 local mode = "OFF" -- "OFF", "SCAN", "FARM"
 
--- resources[model_id] = {
---   id, name, file, coords = {{x,y,z,key}}, seen_map = {[key]=true},
---   pickup_cd, empty_cd, auto_seen, cleaner_enabled,
---   pickup_times = {[key]=ts}, check_times = {[key]=ts}, empty_streaks = {[key]=n}, tp_fails = {[key]=n}
--- }
 local resources = {}
 local res_order = {}
 local active_res_id = DEFAULT_SNOWBALL_ID
@@ -175,6 +173,75 @@ local function ensureConfigDir()
     end
 end
 
+local pending_update_reload = false
+
+local function checkGithubUpdate(silent)
+    ensureConfigDir()
+    local stamp = tostring(math.floor(os.clock() * 1000))
+    local tmp_json = CONFIG_DIR .. "\\gh_ver_" .. stamp .. ".json"
+    local tmp_lua = CONFIG_DIR .. "\\gh_upd_" .. stamp .. ".lua"
+
+    if not silent then
+        chatMsg("{00BFFF}[Mine Bot] {FFFFFF}Проверяю обновления с GitHub...")
+    end
+
+    local ok_dl = pcall(downloadUrlToFile, VERSION_URL, tmp_json, function(id, status, p1, p2)
+        if status == 58 or status == 6 then
+            local f = io.open(tmp_json, "rb")
+            local raw = f and f:read("*a") or ""
+            if f then f:close() end
+            pcall(os.remove, tmp_json)
+
+            if raw == "" or raw:find("<!DOCTYPE", 1, true) or raw:find("<html", 1, true) then
+                if not silent then
+                    chatMsg("{FF5555}[Mine Bot] {FFFFFF}GitHub вернул HTML/пусто (проверь, что репо Public и ветка main).")
+                end
+                return
+            end
+
+            local ok_json, data = pcall(decodeJson, raw)
+            if not ok_json or type(data) ~= "table" or not data.version or not data.url then
+                if not silent then
+                    chatMsg("{FF5555}[Mine Bot] {FFFFFF}Битый JSON в version.json.")
+                end
+                return
+            end
+
+            if tostring(data.version) ~= tostring(SCRIPT_VERSION) then
+                chatMsg(string.format("{00FFFF}[Mine Bot] {FFFFFF}Найдена v%s (у тебя v%s) -> качаю...", tostring(data.version), tostring(SCRIPT_VERSION)))
+                pcall(downloadUrlToFile, tostring(data.url), tmp_lua, function(id2, status2)
+                    if status2 == 58 or status2 == 6 then
+                        local sf = io.open(tmp_lua, "rb")
+                        local code = sf and sf:read("*a") or ""
+                        if sf then sf:close() end
+                        pcall(os.remove, tmp_lua)
+
+                        if #code > 500 and code:find("function main", 1, true) then
+                            local target_path = thisScript().path
+                            local df = io.open(target_path, "wb")
+                            if df then
+                                df:write(code)
+                                df:flush()
+                                df:close()
+                                chatMsg("{00FF00}[Mine Bot] {FFFFFF}Обновлено! Перезагружаю скрипт...")
+                                pending_update_reload = true
+                            end
+                        elseif not silent then
+                            chatMsg("{FF5555}[Mine Bot] {FFFFFF}Скачанный .lua пустой или неполный.")
+                        end
+                    end
+                end)
+            elseif not silent then
+                chatMsg(string.format("{00FF00}[Mine Bot] {FFFFFF}Уже стоит актуальная версия v%s.", tostring(SCRIPT_VERSION)))
+            end
+        end
+    end)
+
+    if not ok_dl and not silent then
+        chatMsg("{FF5555}[Mine Bot] {FFFFFF}Ошибка запуска загрузки обновления.")
+    end
+end
+
 function makeKey(x, y, z)
     return string.format("%.0f_%.0f_%.0f", x, y, z)
 end
@@ -275,7 +342,6 @@ local function addCoordToResource(res, x, y, z)
     return true
 end
 
--- Счётчик неудачных ТП на точку: после CLEANER_TP_LIMIT (20) без подбора чистит точку, если включена чистилка ресурса
 local function recordFailedTpForResource(model_id, x, y, z)
     if not x or not y or not z then return end
     local res = resources[model_id] or getActiveRes()
@@ -1232,7 +1298,6 @@ function imgui.OnDrawFrame()
                 end
             end
 
-            -- Индивидуальные настройки текущего ресурса
             if imgui.Checkbox("Только готовые", only_ready_filter) then saveTimersToFile() end
             imgui.SameLine()
             if imgui.Checkbox("Запись при виде##res_seen", res_auto_seen_bool) and act then
@@ -1408,7 +1473,7 @@ function imgui.OnDrawFrame()
             end
 
         elseif current_tab == "UI_COLORS" then
-            imgui.Text("Бинды открытия/закрытия (ESC закрывает меню) и цвета")
+            imgui.Text(string.format("Версия: v%s | Бинды открытия/закрытия (ESC закрывает меню) и цвета", SCRIPT_VERSION))
             imgui.Separator()
 
             imgui.Text("Хоткей меню: " .. FN_getComboLabel(UI.hotkey_combo))
@@ -1416,6 +1481,10 @@ function imgui.OnDrawFrame()
             if imgui.Button(UI.waiting_key and "Зажми клавиши и отпусти..." or "Задать хоткей", imgui.ImVec2(220, 28)) then
                 UI.waiting_key = not UI.waiting_key
                 UI.captured_keys = {}
+            end
+            imgui.SameLine()
+            if imgui.Button("Проверить обнову", imgui.ImVec2(145, 28)) then
+                checkGithubUpdate(false)
             end
             imgui.TextDisabled("Открывает и закрывает меню. Нажатие ESC также закрывает меню.")
 
@@ -1874,6 +1943,7 @@ function main()
     loadTimersFromFile()
     recalcAutoCooldown(true)
     buildScanGrid()
+    checkGithubUpdate(true)
 
     sampRegisterChatCommand("pmenu", function()
         win_state.v = not win_state.v
@@ -1987,7 +2057,6 @@ function main()
         local act = getActiveRes()
         local active_list = act and act.coords or {}
 
-        -- Если спустя 1.2с подбор не прошёл — фиксируем неудачный ТП (после 20 ТП точка удаляется, если включена чистилка)
         if active_tp and (now_clock - active_tp.time) >= 1.2 then
             recordFailedTpForResource(active_tp.model, active_tp.x, active_tp.y, active_tp.z)
             active_tp = nil
