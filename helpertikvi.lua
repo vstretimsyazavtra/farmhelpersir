@@ -190,6 +190,43 @@ local function psDownloadFile(url, out_path)
     return rc == 0 or rc == true
 end
 
+local pending_update_reload = false
+local last_update_check_clock = 0
+local update_thread_running = false
+
+local function withCacheBust(url)
+    local sep = tostring(url):find("?", 1, true) and "&" or "?"
+    return tostring(url) .. sep .. "t=" .. tostring(os.time()) .. tostring(math.random(10, 99))
+end
+
+local function downloadViaCurl(bust_url, out_path)
+    local cmd = string.format(
+        'curl.exe -fsSL --max-time 20 "%s" -o "%s"',
+        tostring(bust_url):gsub('"', ''),
+        tostring(out_path):gsub('"', '')
+    )
+    local rc = os.execute(cmd)
+    return rc == 0 or rc == true
+end
+
+local function downloadViaPowerShell(bust_url, out_path)
+    local cmd = string.format(
+        'powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; $ProgressPreference = \'SilentlyContinue\'; Invoke-WebRequest -Uri \'%s\' -OutFile \'%s\' -TimeoutSec 20 -UseBasicParsing"',
+        tostring(bust_url):gsub('"', ''),
+        tostring(out_path):gsub('"', '')
+    )
+    local rc = os.execute(cmd)
+    return rc == 0 or rc == true
+end
+
+local function readFileAndRemove(path)
+    local f = io.open(path, "rb")
+    local data = f and f:read("*a") or ""
+    if f then f:close() end
+    pcall(os.remove, path)
+    return data
+end
+
 local function checkGithubUpdate(silent)
     local now_c = os.clock()
     if not silent and (now_c - last_update_check_clock) < 3.0 then
@@ -215,15 +252,12 @@ local function checkGithubUpdate(silent)
     end
 
     lua_thread.create(function()
-        local ok_ver = psDownloadFile(VERSION_URL, tmp_json)
+        local ver_url = withCacheBust(VERSION_URL)
+        local ok_ver = downloadViaCurl(ver_url, tmp_json) or downloadViaPowerShell(ver_url, tmp_json)
         wait(80)
+        local raw = readFileAndRemove(tmp_json)
 
-        local jf = io.open(tmp_json, "rb")
-        local raw = jf and jf:read("*a") or ""
-        if jf then jf:close() end
-        pcall(os.remove, tmp_json)
-
-        if not ok_ver or raw == "" or raw:find("<!DOCTYPE", 1, true) or raw:find("<html", 1, true) then
+        if (not ok_ver and raw == "") or raw == "" or raw:find("<!DOCTYPE", 1, true) or raw:find("<html", 1, true) then
             update_thread_running = false
             if not silent then
                 chatMsg("{FF5555}[Mine Bot] {FFFFFF}GitHub вернул HTML/пусто при чтении version.json.")
@@ -242,19 +276,16 @@ local function checkGithubUpdate(silent)
 
         if tostring(data.version) ~= tostring(SCRIPT_VERSION) then
             chatMsg(string.format("{00FFFF}[Mine Bot] {FFFFFF}Найдена v%s (у тебя v%s) -> качаю...", tostring(data.version), tostring(SCRIPT_VERSION)))
-            local ok_lua = psDownloadFile(tostring(data.url), tmp_lua)
+            local lua_url = withCacheBust(tostring(data.url))
+            local ok_lua = downloadViaCurl(lua_url, tmp_lua) or downloadViaPowerShell(lua_url, tmp_lua)
             wait(100)
-
-            local sf = io.open(tmp_lua, "rb")
-            local code = sf and sf:read("*a") or ""
-            if sf then sf:close() end
-            pcall(os.remove, tmp_lua)
+            local code = readFileAndRemove(tmp_lua)
 
             update_thread_running = false
 
-            if not ok_lua or code == "" or code:find("<!DOCTYPE", 1, true) or code:find("<html", 1, true) then
+            if code == "" or code:find("<!DOCTYPE", 1, true) or code:find("<html", 1, true) then
                 if not silent then
-                    chatMsg("{FF5555}[Mine Bot] {FFFFFF}Не удалось скачать .lua с GitHub (проверь url в version.json).")
+                    chatMsg(string.format("{FF5555}[Mine Bot] {FFFFFF}Не удалось скачать .lua (curl/ps=%s, len=%d).", tostring(ok_lua), #code))
                 end
                 return
             end
@@ -272,7 +303,7 @@ local function checkGithubUpdate(silent)
                     chatMsg("{FF5555}[Mine Bot] {FFFFFF}Нет доступа на запись в файл скрипта.")
                 end
             elseif not silent then
-                chatMsg("{FF5555}[Mine Bot] {FFFFFF}Скачанный .lua повреждён или обрезан.")
+                chatMsg(string.format("{FF5555}[Mine Bot] {FFFFFF}Скачанный .lua повреждён или обрезан (len=%d).", #code))
             end
         else
             update_thread_running = false
