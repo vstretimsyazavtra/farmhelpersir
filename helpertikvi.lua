@@ -5,7 +5,7 @@ local encoding = require 'encoding'
 encoding.default = 'CP1251'
 local u8 = encoding.UTF8
 
-local SCRIPT_VERSION = "1.1"
+local SCRIPT_VERSION = "1.0"
 local VERSION_URL = "https://raw.githubusercontent.com/vstretimsyazavtra/farmhelpersir/main/version.json"
 
 local cyr_font = nil
@@ -174,10 +174,17 @@ local function ensureConfigDir()
 end
 
 local pending_update_reload = false
+local last_update_check_clock = 0
 
 local function checkGithubUpdate(silent)
+    local now_c = os.clock()
+    if not silent and (now_c - last_update_check_clock) < 3.0 then
+        return
+    end
+    last_update_check_clock = now_c
+
     ensureConfigDir()
-    local stamp = tostring(math.floor(os.clock() * 1000)) .. "_" .. tostring(math.random(100, 999))
+    local stamp = tostring(math.floor(now_c * 1000)) .. "_" .. tostring(math.random(100, 999))
     local tmp_json = CONFIG_DIR .. "\\gh_ver_" .. stamp .. ".json"
     local tmp_lua = CONFIG_DIR .. "\\gh_upd_" .. stamp .. ".lua"
     local ver_done = false
@@ -197,7 +204,7 @@ local function checkGithubUpdate(silent)
 
             if raw == "" or raw:find("<!DOCTYPE", 1, true) or raw:find("<html", 1, true) then
                 if not silent then
-                    chatMsg("{FF5555}[Mine Bot] {FFFFFF}GitHub вернул HTML/пусто (проверь, что репо Public и ветка main).")
+                    chatMsg("{FF5555}[Mine Bot] {FFFFFF}GitHub вернул HTML/пусто при чтении version.json.")
                 end
                 return
             end
@@ -213,7 +220,7 @@ local function checkGithubUpdate(silent)
             if tostring(data.version) ~= tostring(SCRIPT_VERSION) then
                 chatMsg(string.format("{00FFFF}[Mine Bot] {FFFFFF}Найдена v%s (у тебя v%s) -> качаю...", tostring(data.version), tostring(SCRIPT_VERSION)))
                 local lua_done = false
-                pcall(downloadUrlToFile, tostring(data.url), tmp_lua, function(id2, status2)
+                local ok_lua_dl = pcall(downloadUrlToFile, tostring(data.url), tmp_lua, function(id2, status2)
                     if lua_done then return end
                     if status2 == 58 or status2 == 6 then
                         lua_done = true
@@ -221,6 +228,13 @@ local function checkGithubUpdate(silent)
                         local code = sf and sf:read("*a") or ""
                         if sf then sf:close() end
                         pcall(os.remove, tmp_lua)
+
+                        if code == "" or code:find("<!DOCTYPE", 1, true) or code:find("<html", 1, true) then
+                            if not silent then
+                                chatMsg("{FF5555}[Mine Bot] {FFFFFF}По ссылке .lua вернуло HTML/пусто — проверь url в version.json.")
+                            end
+                            return
+                        end
 
                         if #code > 500 and code:find("function main", 1, true) then
                             local target_path = thisScript().path
@@ -231,12 +245,24 @@ local function checkGithubUpdate(silent)
                                 df:close()
                                 chatMsg("{00FF00}[Mine Bot] {FFFFFF}Обновлено! Перезагружаю скрипт...")
                                 pending_update_reload = true
+                            elseif not silent then
+                                chatMsg("{FF5555}[Mine Bot] {FFFFFF}Нет доступа на запись в файл скрипта.")
                             end
                         elseif not silent then
-                            chatMsg("{FF5555}[Mine Bot] {FFFFFF}Скачанный .lua пустой или неполный.")
+                            chatMsg("{FF5555}[Mine Bot] {FFFFFF}Скачанный .lua повреждён или неполный.")
+                        end
+                    elseif status2 == 49 or status2 == 48 then
+                        lua_done = true
+                        pcall(os.remove, tmp_lua)
+                        if not silent then
+                            chatMsg(string.format("{FF5555}[Mine Bot] {FFFFFF}Ошибка загрузки .lua (код %s).", tostring(status2)))
                         end
                     end
                 end)
+
+                if not ok_lua_dl and not silent then
+                    chatMsg("{FF5555}[Mine Bot] {FFFFFF}Сбой запуска скачивания .lua файла.")
+                end
             elseif not silent then
                 chatMsg(string.format("{00FF00}[Mine Bot] {FFFFFF}Уже стоит актуальная версия v%s.", tostring(SCRIPT_VERSION)))
             end
