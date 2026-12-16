@@ -175,67 +175,19 @@ end
 
 local pending_update_reload = false
 local last_update_check_clock = 0
+local update_thread_running = false
 
-local function downloadLuaViaPowerShell(url, out_path)
-    local safe_url = tostring(url):gsub('"', '')
+local function psDownloadFile(url, out_path)
+    local sep = tostring(url):find("?", 1, true) and "&" or "?"
+    local bust_url = tostring(url) .. sep .. "t=" .. tostring(os.time()) .. tostring(math.random(10, 99))
+    local safe_url = bust_url:gsub('"', '')
     local safe_out = tostring(out_path):gsub('"', '')
     local cmd = string.format(
-        'powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -Uri \'%s\' -OutFile \'%s\' -UseBasicParsing"',
+        'powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; $ProgressPreference = \'SilentlyContinue\'; Invoke-WebRequest -Uri \'%s\' -OutFile \'%s\' -TimeoutSec 20 -UseBasicParsing"',
         safe_url, safe_out
     )
     local rc = os.execute(cmd)
     return rc == 0 or rc == true
-end
-
-local pending_update_reload = false
-local last_update_check_clock = 0
-local update_thread_running = false
-
-local function startLuaDownloadThread(url, tmp_lua, silent)
-    if update_thread_running then return end
-    update_thread_running = true
-
-    lua_thread.create(function()
-        local safe_url = tostring(url):gsub('"', '')
-        local safe_out = tostring(tmp_lua):gsub('"', '')
-        local cmd = string.format(
-            'powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; $ProgressPreference = \'SilentlyContinue\'; Invoke-WebRequest -Uri \'%s\' -OutFile \'%s\' -TimeoutSec 20 -UseBasicParsing"',
-            safe_url, safe_out
-        )
-
-        local rc = os.execute(cmd)
-        wait(100)
-
-        local sf = io.open(tmp_lua, "rb")
-        local code = sf and sf:read("*a") or ""
-        if sf then sf:close() end
-        pcall(os.remove, tmp_lua)
-
-        update_thread_running = false
-
-        if (rc ~= 0 and rc ~= true) or code == "" or code:find("<!DOCTYPE", 1, true) or code:find("<html", 1, true) then
-            if not silent then
-                chatMsg("{FF5555}[Mine Bot] {FFFFFF}GitHub/сеть не отдали .lua (попробуй ещё раз или проверь доступ к raw.githubusercontent.com).")
-            end
-            return
-        end
-
-        if #code > 500 and code:find("function main", 1, true) then
-            local target_path = thisScript().path
-            local df = io.open(target_path, "wb")
-            if df then
-                df:write(code)
-                df:flush()
-                df:close()
-                chatMsg("{00FF00}[Mine Bot] {FFFFFF}Обновлено! Перезагружаю скрипт...")
-                pending_update_reload = true
-            elseif not silent then
-                chatMsg("{FF5555}[Mine Bot] {FFFFFF}Нет доступа на запись в файл скрипта.")
-            end
-        elseif not silent then
-            chatMsg("{FF5555}[Mine Bot] {FFFFFF}Скачанный .lua повреждён или обрезан.")
-        end
-    end)
 end
 
 local function checkGithubUpdate(silent)
@@ -247,57 +199,88 @@ local function checkGithubUpdate(silent)
 
     if update_thread_running then
         if not silent then
-            chatMsg("{FFFF00}[Mine Bot] {FFFFFF}Скачивание обновления уже идёт...")
+            chatMsg("{FFFF00}[Mine Bot] {FFFFFF}Проверка обновления уже идёт...")
         end
         return
     end
 
+    update_thread_running = true
     ensureConfigDir()
     local stamp = tostring(math.floor(now_c * 1000)) .. "_" .. tostring(math.random(100, 999))
     local tmp_json = CONFIG_DIR .. "\\gh_ver_" .. stamp .. ".json"
     local tmp_lua = CONFIG_DIR .. "\\gh_upd_" .. stamp .. ".lua"
-    local ver_done = false
 
     if not silent then
         chatMsg("{00BFFF}[Mine Bot] {FFFFFF}Проверяю обновления с GitHub...")
     end
 
-    local ok_dl = pcall(downloadUrlToFile, VERSION_URL, tmp_json, function(id, status, p1, p2)
-        if ver_done then return end
-        if status == 58 or status == 6 then
-            ver_done = true
-            local f = io.open(tmp_json, "rb")
-            local raw = f and f:read("*a") or ""
-            if f then f:close() end
-            pcall(os.remove, tmp_json)
+    lua_thread.create(function()
+        local ok_ver = psDownloadFile(VERSION_URL, tmp_json)
+        wait(80)
 
-            if raw == "" or raw:find("<!DOCTYPE", 1, true) or raw:find("<html", 1, true) then
+        local jf = io.open(tmp_json, "rb")
+        local raw = jf and jf:read("*a") or ""
+        if jf then jf:close() end
+        pcall(os.remove, tmp_json)
+
+        if not ok_ver or raw == "" or raw:find("<!DOCTYPE", 1, true) or raw:find("<html", 1, true) then
+            update_thread_running = false
+            if not silent then
+                chatMsg("{FF5555}[Mine Bot] {FFFFFF}GitHub вернул HTML/пусто при чтении version.json.")
+            end
+            return
+        end
+
+        local ok_json, data = pcall(decodeJson, raw)
+        if not ok_json or type(data) ~= "table" or not data.version or not data.url then
+            update_thread_running = false
+            if not silent then
+                chatMsg("{FF5555}[Mine Bot] {FFFFFF}Битый JSON в version.json.")
+            end
+            return
+        end
+
+        if tostring(data.version) ~= tostring(SCRIPT_VERSION) then
+            chatMsg(string.format("{00FFFF}[Mine Bot] {FFFFFF}Найдена v%s (у тебя v%s) -> качаю...", tostring(data.version), tostring(SCRIPT_VERSION)))
+            local ok_lua = psDownloadFile(tostring(data.url), tmp_lua)
+            wait(100)
+
+            local sf = io.open(tmp_lua, "rb")
+            local code = sf and sf:read("*a") or ""
+            if sf then sf:close() end
+            pcall(os.remove, tmp_lua)
+
+            update_thread_running = false
+
+            if not ok_lua or code == "" or code:find("<!DOCTYPE", 1, true) or code:find("<html", 1, true) then
                 if not silent then
-                    chatMsg("{FF5555}[Mine Bot] {FFFFFF}GitHub вернул HTML/пусто при чтении version.json.")
+                    chatMsg("{FF5555}[Mine Bot] {FFFFFF}Не удалось скачать .lua с GitHub (проверь url в version.json).")
                 end
                 return
             end
 
-            local ok_json, data = pcall(decodeJson, raw)
-            if not ok_json or type(data) ~= "table" or not data.version or not data.url then
-                if not silent then
-                    chatMsg("{FF5555}[Mine Bot] {FFFFFF}Битый JSON в version.json.")
+            if #code > 500 and code:find("function main", 1, true) then
+                local target_path = thisScript().path
+                local df = io.open(target_path, "wb")
+                if df then
+                    df:write(code)
+                    df:flush()
+                    df:close()
+                    chatMsg("{00FF00}[Mine Bot] {FFFFFF}Обновлено! Перезагружаю скрипт...")
+                    pending_update_reload = true
+                elseif not silent then
+                    chatMsg("{FF5555}[Mine Bot] {FFFFFF}Нет доступа на запись в файл скрипта.")
                 end
-                return
-            end
-
-            if tostring(data.version) ~= tostring(SCRIPT_VERSION) then
-                chatMsg(string.format("{00FFFF}[Mine Bot] {FFFFFF}Найдена v%s (у тебя v%s) -> качаю...", tostring(data.version), tostring(SCRIPT_VERSION)))
-                startLuaDownloadThread(tostring(data.url), tmp_lua, silent)
             elseif not silent then
+                chatMsg("{FF5555}[Mine Bot] {FFFFFF}Скачанный .lua повреждён или обрезан.")
+            end
+        else
+            update_thread_running = false
+            if not silent then
                 chatMsg(string.format("{00FF00}[Mine Bot] {FFFFFF}Уже стоит актуальная версия v%s.", tostring(SCRIPT_VERSION)))
             end
         end
     end)
-
-    if not ok_dl and not silent then
-        chatMsg("{FF5555}[Mine Bot] {FFFFFF}Ошибка запуска загрузки обновления.")
-    end
 end
 
 function makeKey(x, y, z)
