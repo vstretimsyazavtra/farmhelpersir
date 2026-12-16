@@ -177,16 +177,19 @@ local pending_update_reload = false
 
 local function checkGithubUpdate(silent)
     ensureConfigDir()
-    local stamp = tostring(math.floor(os.clock() * 1000))
+    local stamp = tostring(math.floor(os.clock() * 1000)) .. "_" .. tostring(math.random(100, 999))
     local tmp_json = CONFIG_DIR .. "\\gh_ver_" .. stamp .. ".json"
     local tmp_lua = CONFIG_DIR .. "\\gh_upd_" .. stamp .. ".lua"
+    local ver_done = false
 
     if not silent then
         chatMsg("{00BFFF}[Mine Bot] {FFFFFF}Проверяю обновления с GitHub...")
     end
 
     local ok_dl = pcall(downloadUrlToFile, VERSION_URL, tmp_json, function(id, status, p1, p2)
+        if ver_done then return end
         if status == 58 or status == 6 then
+            ver_done = true
             local f = io.open(tmp_json, "rb")
             local raw = f and f:read("*a") or ""
             if f then f:close() end
@@ -209,8 +212,11 @@ local function checkGithubUpdate(silent)
 
             if tostring(data.version) ~= tostring(SCRIPT_VERSION) then
                 chatMsg(string.format("{00FFFF}[Mine Bot] {FFFFFF}Найдена v%s (у тебя v%s) -> качаю...", tostring(data.version), tostring(SCRIPT_VERSION)))
+                local lua_done = false
                 pcall(downloadUrlToFile, tostring(data.url), tmp_lua, function(id2, status2)
+                    if lua_done then return end
                     if status2 == 58 or status2 == 6 then
+                        lua_done = true
                         local sf = io.open(tmp_lua, "rb")
                         local code = sf and sf:read("*a") or ""
                         if sf then sf:close() end
