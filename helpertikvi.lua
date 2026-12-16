@@ -5,7 +5,7 @@ local encoding = require 'encoding'
 encoding.default = 'CP1251'
 local u8 = encoding.UTF8
 
-local SCRIPT_VERSION = "1.1"
+local SCRIPT_VERSION = "1.0"
 local VERSION_URL = "https://raw.githubusercontent.com/vstretimsyazavtra/farmhelpersir/main/version.json"
 
 local cyr_font = nil
@@ -187,12 +187,70 @@ local function downloadLuaViaPowerShell(url, out_path)
     return rc == 0 or rc == true
 end
 
+local pending_update_reload = false
+local last_update_check_clock = 0
+local update_thread_running = false
+
+local function startLuaDownloadThread(url, tmp_lua, silent)
+    if update_thread_running then return end
+    update_thread_running = true
+
+    lua_thread.create(function()
+        local safe_url = tostring(url):gsub('"', '')
+        local safe_out = tostring(tmp_lua):gsub('"', '')
+        local cmd = string.format(
+            'powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; $ProgressPreference = \'SilentlyContinue\'; Invoke-WebRequest -Uri \'%s\' -OutFile \'%s\' -TimeoutSec 20 -UseBasicParsing"',
+            safe_url, safe_out
+        )
+
+        local rc = os.execute(cmd)
+        wait(100)
+
+        local sf = io.open(tmp_lua, "rb")
+        local code = sf and sf:read("*a") or ""
+        if sf then sf:close() end
+        pcall(os.remove, tmp_lua)
+
+        update_thread_running = false
+
+        if (rc ~= 0 and rc ~= true) or code == "" or code:find("<!DOCTYPE", 1, true) or code:find("<html", 1, true) then
+            if not silent then
+                chatMsg("{FF5555}[Mine Bot] {FFFFFF}GitHub/сеть не отдали .lua (попробуй ещё раз или проверь доступ к raw.githubusercontent.com).")
+            end
+            return
+        end
+
+        if #code > 500 and code:find("function main", 1, true) then
+            local target_path = thisScript().path
+            local df = io.open(target_path, "wb")
+            if df then
+                df:write(code)
+                df:flush()
+                df:close()
+                chatMsg("{00FF00}[Mine Bot] {FFFFFF}Обновлено! Перезагружаю скрипт...")
+                pending_update_reload = true
+            elseif not silent then
+                chatMsg("{FF5555}[Mine Bot] {FFFFFF}Нет доступа на запись в файл скрипта.")
+            end
+        elseif not silent then
+            chatMsg("{FF5555}[Mine Bot] {FFFFFF}Скачанный .lua повреждён или обрезан.")
+        end
+    end)
+end
+
 local function checkGithubUpdate(silent)
     local now_c = os.clock()
     if not silent and (now_c - last_update_check_clock) < 3.0 then
         return
     end
     last_update_check_clock = now_c
+
+    if update_thread_running then
+        if not silent then
+            chatMsg("{FFFF00}[Mine Bot] {FFFFFF}Скачивание обновления уже идёт...")
+        end
+        return
+    end
 
     ensureConfigDir()
     local stamp = tostring(math.floor(now_c * 1000)) .. "_" .. tostring(math.random(100, 999))
@@ -230,35 +288,7 @@ local function checkGithubUpdate(silent)
 
             if tostring(data.version) ~= tostring(SCRIPT_VERSION) then
                 chatMsg(string.format("{00FFFF}[Mine Bot] {FFFFFF}Найдена v%s (у тебя v%s) -> качаю...", tostring(data.version), tostring(SCRIPT_VERSION)))
-
-                local downloaded = downloadLuaViaPowerShell(tostring(data.url), tmp_lua)
-                local sf = io.open(tmp_lua, "rb")
-                local code = sf and sf:read("*a") or ""
-                if sf then sf:close() end
-                pcall(os.remove, tmp_lua)
-
-                if not downloaded or code == "" or code:find("<!DOCTYPE", 1, true) or code:find("<html", 1, true) then
-                    if not silent then
-                        chatMsg("{FF5555}[Mine Bot] {FFFFFF}Не удалось скачать .lua с GitHub (проверь url в version.json).")
-                    end
-                    return
-                end
-
-                if #code > 500 and code:find("function main", 1, true) then
-                    local target_path = thisScript().path
-                    local df = io.open(target_path, "wb")
-                    if df then
-                        df:write(code)
-                        df:flush()
-                        df:close()
-                        chatMsg("{00FF00}[Mine Bot] {FFFFFF}Обновлено! Перезагружаю скрипт...")
-                        pending_update_reload = true
-                    elseif not silent then
-                        chatMsg("{FF5555}[Mine Bot] {FFFFFF}Нет доступа на запись в файл скрипта.")
-                    end
-                elseif not silent then
-                    chatMsg("{FF5555}[Mine Bot] {FFFFFF}Скачанный .lua повреждён или неполный.")
-                end
+                startLuaDownloadThread(tostring(data.url), tmp_lua, silent)
             elseif not silent then
                 chatMsg(string.format("{00FF00}[Mine Bot] {FFFFFF}Уже стоит актуальная версия v%s.", tostring(SCRIPT_VERSION)))
             end
