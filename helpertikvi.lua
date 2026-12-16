@@ -199,6 +199,15 @@ local function withCacheBust(url)
     return tostring(url) .. sep .. "t=" .. tostring(os.time()) .. tostring(math.random(10, 99))
 end
 
+local function isHtmlResponse(str)
+    if not str or str == "" then return true end
+    local head = str:sub(1, 512):lower()
+    if head:find("<!doctype", 1, true) or head:find("<html", 1, true) then
+        return true
+    end
+    return false
+end
+
 local function downloadViaCurl(bust_url, out_path)
     local cmd = string.format(
         'curl.exe -fsSL --max-time 20 "%s" -o "%s"',
@@ -257,7 +266,7 @@ local function checkGithubUpdate(silent)
         wait(80)
         local raw = readFileAndRemove(tmp_json)
 
-        if (not ok_ver and raw == "") or raw == "" or raw:find("<!DOCTYPE", 1, true) or raw:find("<html", 1, true) then
+        if (not ok_ver and raw == "") or isHtmlResponse(raw) then
             update_thread_running = false
             if not silent then
                 chatMsg("{FF5555}[Mine Bot] {FFFFFF}GitHub вернул HTML/пусто при чтении version.json.")
@@ -283,9 +292,9 @@ local function checkGithubUpdate(silent)
 
             update_thread_running = false
 
-            if code == "" or code:find("<!DOCTYPE", 1, true) or code:find("<html", 1, true) then
+            if isHtmlResponse(code) then
                 if not silent then
-                    chatMsg(string.format("{FF5555}[Mine Bot] {FFFFFF}Не удалось скачать .lua (curl/ps=%s, len=%d).", tostring(ok_lua), #code))
+                    chatMsg(string.format("{FF5555}[Mine Bot] {FFFFFF}По ссылке .lua пришёл HTML (ok=%s, len=%d).", tostring(ok_lua), #code))
                 end
                 return
             end
