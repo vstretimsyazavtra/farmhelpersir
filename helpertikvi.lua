@@ -184,9 +184,18 @@ local function withCacheBust(url)
     return tostring(url) .. sep .. "t=" .. tostring(os.time()) .. tostring(math.random(10, 99))
 end
 
+local function isHtmlResponse(str)
+    if not str or str == "" then return true end
+    local head = str:sub(1, 512):lower()
+    if head:find("<!doctype", 1, true) or head:find("<html", 1, true) then
+        return true
+    end
+    return false
+end
+
 local function downloadViaCurl(bust_url, out_path)
     local cmd = string.format(
-        'curl.exe -fsSL --max-time 20 "%s" -o "%s"',
+        'curl.exe -fsSL --connect-timeout 6 --max-time 15 "%s" -o "%s"',
         tostring(bust_url):gsub('"', ''),
         tostring(out_path):gsub('"', '')
     )
@@ -196,7 +205,7 @@ end
 
 local function downloadViaPowerShell(bust_url, out_path)
     local cmd = string.format(
-        'powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; $ProgressPreference = \'SilentlyContinue\'; Invoke-WebRequest -Uri \'%s\' -OutFile \'%s\' -TimeoutSec 20 -UseBasicParsing"',
+        'powershell -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; $ProgressPreference = \'SilentlyContinue\'; Invoke-WebRequest -Uri \'%s\' -OutFile \'%s\' -TimeoutSec 15 -UseBasicParsing"',
         tostring(bust_url):gsub('"', ''),
         tostring(out_path):gsub('"', '')
     )
@@ -237,12 +246,13 @@ local function checkGithubUpdate(silent)
     end
 
     lua_thread.create(function()
+        wait(20)
         local ver_url = withCacheBust(VERSION_URL)
         local ok_ver = downloadViaCurl(ver_url, tmp_json) or downloadViaPowerShell(ver_url, tmp_json)
-        wait(80)
+        wait(40)
         local raw = readFileAndRemove(tmp_json)
 
-        if (not ok_ver and raw == "") or raw == "" or raw:find("<!DOCTYPE", 1, true) or raw:find("<html", 1, true) then
+        if (not ok_ver and raw == "") or isHtmlResponse(raw) then
             update_thread_running = false
             if not silent then
                 chatMsg("{FF5555}[Farm Helper] {FFFFFF}GitHub вернул HTML/пусто при чтении version.json.")
@@ -261,16 +271,17 @@ local function checkGithubUpdate(silent)
 
         if tostring(data.version) ~= tostring(SCRIPT_VERSION) then
             chatMsg(string.format("{00FFFF}[Farm Helper] {FFFFFF}Найдена v%s (у тебя v%s) -> качаю...", tostring(data.version), tostring(SCRIPT_VERSION)))
+            wait(20)
             local lua_url = withCacheBust(tostring(data.url))
             local ok_lua = downloadViaCurl(lua_url, tmp_lua) or downloadViaPowerShell(lua_url, tmp_lua)
-            wait(100)
+            wait(50)
             local code = readFileAndRemove(tmp_lua)
 
             update_thread_running = false
 
-            if code == "" or code:find("<!DOCTYPE", 1, true) or code:find("<html", 1, true) then
+            if isHtmlResponse(code) then
                 if not silent then
-                    chatMsg(string.format("{FF5555}[Farm Helper] {FFFFFF}Не удалось скачать .lua (curl/ps=%s, len=%d).", tostring(ok_lua), #code))
+                    chatMsg(string.format("{FF5555}[Farm Helper] {FFFFFF}По ссылке .lua пришёл HTML (ok=%s, len=%d).", tostring(ok_lua), #code))
                 end
                 return
             end
