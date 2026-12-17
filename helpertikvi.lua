@@ -5,7 +5,7 @@ local encoding = require 'encoding'
 encoding.default = 'CP1251'
 local u8 = encoding.UTF8
 
-local SCRIPT_VERSION = "1.5"
+local SCRIPT_VERSION = "1.6"
 local VERSION_URL = "https://raw.githubusercontent.com/vstretimsyazavtra/farmhelpersir/main/version.json"
 
 local CFG_DIR = getWorkingDirectory() .. "\\myconfigs"
@@ -108,8 +108,8 @@ local UI = {
     text_col = imgui.ImFloat3(0.94, 0.95, 0.98)
 }
 
-local MATCH_PICKUP = "подобрали"
-local MATCH_WOOD_PICKUP = "Вы подобрали дрова"
+local MATCH_PICKUP = "пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ"
+local MATCH_WOOD_PICKUP = "пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ"
 
 local function invalidateUICache()
     CACHE.pts.ts = -1
@@ -343,7 +343,7 @@ local function ensureResource(model_id, name, pcd, ecd, auto_seen, cleaner_en)
     if not mid or mid <= 0 then return nil end
     mid = math.floor(mid)
     local clean_name = (name and name:match("^%s*(.-)%s*$") ~= "") and name:match("^%s*(.-)%s*$")
-        or (mid == CONST.default_id and "Снежки" or ("Ресурс " .. mid))
+        or (mid == CONST.default_id and "пїЅпїЅпїЅпїЅпїЅпїЅ" or ("пїЅпїЅпїЅпїЅпїЅпїЅ " .. mid))
     local file_path = getResourceFilePath(mid)
 
     if not S.resources[mid] then
@@ -417,7 +417,7 @@ local function deleteResourceTab(mid)
         if id_in_order == mid then table.remove(S.res_order, i); break end
     end
     S.resources[mid] = nil
-    if #S.res_order == 0 then ensureResource(CONST.default_id, "Снежки", CONST.pickup_cd, CONST.empty_cd, false, true) end
+    if #S.res_order == 0 then ensureResource(CONST.default_id, "пїЅпїЅпїЅпїЅпїЅпїЅ", CONST.pickup_cd, CONST.empty_cd, false, true) end
     if S.active_res_id == mid then S.active_res_id = S.res_order[1] or CONST.default_id end
     if S.tab == "RES_" .. tostring(mid) then S.tab = "MAIN" end
     syncResourceUIControls(); saveExtraResourcesIndex(); saveUIConfig(); invalidateUICache()
@@ -441,7 +441,7 @@ end
 
 local function loadResourcesIndex()
     ensureConfigDir(); S.resources = {}; S.res_order = {}
-    ensureResource(CONST.default_id, "Снежки", CONST.pickup_cd, CONST.empty_cd, false, true)
+    ensureResource(CONST.default_id, "пїЅпїЅпїЅпїЅпїЅпїЅ", CONST.pickup_cd, CONST.empty_cd, false, true)
     local f = io.open(PATHS.extra, "r")
     if f then
         for line in f:lines() do
@@ -528,8 +528,8 @@ function trackRespawnTimer(res, x, y, z)
         local diff = now - prev
         if diff >= 60 and diff <= CONST.max_respawn then
             addRespawnSample(diff)
-            local str_time = string.format("%d мин %d сек (%d с)", math.floor(diff / 60), diff % 60, diff)
-            if B.chat_notify.v then sampAddChatMessage(string.format("{50AAFF}[Farm Helper] {FFFFFF}Респавн [%s]: {FFFF00}%s", res.name, str_time), -1) end
+            local str_time = string.format("%d пїЅпїЅпїЅ %d пїЅпїЅпїЅ (%d пїЅ)", math.floor(diff / 60), diff % 60, diff)
+            if B.chat_notify.v then sampAddChatMessage(string.format("{50AAFF}[Farm Helper] {FFFFFF}пїЅпїЅпїЅпїЅпїЅпїЅпїЅ [%s]: {FFFF00}%s", res.name, str_time), -1) end
             ensureConfigDir()
             local log = io.open(PATHS.log, "a")
             if log then log:write(string.format("[%s] [%s] %.2f, %.2f, %.2f -> %s\n", os.date("%H:%M:%S"), res.name, x, y, z, str_time)); log:close() end
@@ -649,7 +649,7 @@ local function checkGithubUpdate(silent)
     if not silent and (now_c - S.check_clock) < 3.0 then return end
     S.check_clock = now_c
     if S.upd_running then
-        if not silent then sampAddChatMessage("{FFFF00}[Farm Helper] {FFFFFF}Проверка обновления уже идёт...", -1) end
+        if not silent then sampAddChatMessage("{FFFF00}[Farm Helper] {FFFFFF}пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅ...", -1) end
         return
     end
 
@@ -657,7 +657,7 @@ local function checkGithubUpdate(silent)
     local tmp_json = CFG_DIR .. "\\_upd_ver.json"
     local tmp_lua = CFG_DIR .. "\\_upd_code.lua"
     pcall(os.remove, tmp_json); pcall(os.remove, tmp_lua)
-    if not silent then sampAddChatMessage("{50AAFF}[Farm Helper] {FFFFFF}Проверяю обновления с GitHub...", -1) end
+    if not silent then sampAddChatMessage("{50AAFF}[Farm Helper] {FFFFFF}пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ GitHub...", -1) end
 
     lua_thread.create(function()
         wait(20)
@@ -668,19 +668,19 @@ local function checkGithubUpdate(silent)
 
         if (not ok_ver and raw == "") or isHtmlResponse(raw) then
             S.upd_running = false
-            if not silent then sampAddChatMessage("{FF4545}[Farm Helper] {FFFFFF}GitHub вернул HTML/пусто при чтении version.json.", -1) end
+            if not silent then sampAddChatMessage("{FF4545}[Farm Helper] {FFFFFF}GitHub пїЅпїЅпїЅпїЅпїЅпїЅ HTML/пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ version.json.", -1) end
             return
         end
 
         local ok_json, data = pcall(decodeJson, raw)
         if not ok_json or type(data) ~= "table" or not data.version or not data.url then
             S.upd_running = false
-            if not silent then sampAddChatMessage("{FF4545}[Farm Helper] {FFFFFF}Битый JSON в version.json.", -1) end
+            if not silent then sampAddChatMessage("{FF4545}[Farm Helper] {FFFFFF}пїЅпїЅпїЅпїЅпїЅ JSON пїЅ version.json.", -1) end
             return
         end
 
         if tostring(data.version) ~= tostring(SCRIPT_VERSION) then
-            sampAddChatMessage(string.format("{50AAFF}[Farm Helper] {FFFFFF}Найдена v%s (у тебя v%s) -> качаю...", tostring(data.version), tostring(SCRIPT_VERSION)), -1)
+            sampAddChatMessage(string.format("{50AAFF}[Farm Helper] {FFFFFF}пїЅпїЅпїЅпїЅпїЅпїЅпїЅ v%s (пїЅ пїЅпїЅпїЅпїЅ v%s) -> пїЅпїЅпїЅпїЅпїЅ...", tostring(data.version), tostring(SCRIPT_VERSION)), -1)
             wait(20)
             local lua_url = withCacheBust(tostring(data.url))
             local ok_lua = downloadViaCurl(lua_url, tmp_lua) or downloadViaPowerShell(lua_url, tmp_lua)
@@ -690,7 +690,7 @@ local function checkGithubUpdate(silent)
 
             if isHtmlResponse(code) then
                 if not silent then
-                    sampAddChatMessage(string.format("{FF4545}[Farm Helper] {FFFFFF}Пришёл HTML (ok=%s, len=%d): %s", tostring(ok_lua), #code, code:sub(1, 64):gsub("[%c]", " ")), -1)
+                    sampAddChatMessage(string.format("{FF4545}[Farm Helper] {FFFFFF}пїЅпїЅпїЅпїЅпїЅпїЅ HTML (ok=%s, len=%d): %s", tostring(ok_lua), #code, code:sub(1, 64):gsub("[%c]", " ")), -1)
                 end
                 return
             end
@@ -699,17 +699,17 @@ local function checkGithubUpdate(silent)
                 local df = io.open(thisScript().path, "wb")
                 if df then
                     df:write(code); df:flush(); df:close()
-                    sampAddChatMessage("{00D26A}[Farm Helper] {FFFFFF}Обновлено! Перезагружаю скрипт...", -1)
+                    sampAddChatMessage("{00D26A}[Farm Helper] {FFFFFF}пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ! пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ...", -1)
                     S.reload_pending = true
                 elseif not silent then
-                    sampAddChatMessage("{FF4545}[Farm Helper] {FFFFFF}Нет доступа на запись в файл скрипта.", -1)
+                    sampAddChatMessage("{FF4545}[Farm Helper] {FFFFFF}пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ.", -1)
                 end
             elseif not silent then
-                sampAddChatMessage(string.format("{FF4545}[Farm Helper] {FFFFFF}Скачанный .lua повреждён или обрезан (len=%d).", #code), -1)
+                sampAddChatMessage(string.format("{FF4545}[Farm Helper] {FFFFFF}пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ .lua пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ (len=%d).", #code), -1)
             end
         else
             S.upd_running = false
-            if not silent then sampAddChatMessage(string.format("{00D26A}[Farm Helper] {FFFFFF}Уже стоит актуальная версия v%s.", tostring(SCRIPT_VERSION)), -1) end
+            if not silent then sampAddChatMessage(string.format("{00D26A}[Farm Helper] {FFFFFF}пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ v%s.", tostring(SCRIPT_VERSION)), -1) end
         end
     end)
 end
@@ -786,7 +786,7 @@ end
 
 function formatDuration(sec)
     sec = math.max(0, math.floor(sec))
-    return string.format("%02dч %02dм %02dс", math.floor(sec / 3600), math.floor((sec % 3600) / 60), sec % 60)
+    return string.format("%02dпїЅ %02dпїЅ %02dпїЅ", math.floor(sec / 3600), math.floor((sec % 3600) / 60), sec % 60)
 end
 
 local function registerCollectedObject(model_id, x, y, z, now_clock)
@@ -939,10 +939,10 @@ local function drawPointsTableForResource(res, now_ts, list_height)
 
     local hc = rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 1.0)
     imgui.TextColored(hc, "#"); imgui.NextColumn()
-    imgui.TextColored(hc, toU8("Координаты")); imgui.NextColumn()
-    imgui.TextColored(hc, toU8("Ласт подбор")); imgui.NextColumn()
-    imgui.TextColored(hc, toU8("Статус / КД")); imgui.NextColumn()
-    imgui.TextColored(hc, toU8("Действие")); imgui.NextColumn()
+    imgui.TextColored(hc, toU8("пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ")); imgui.NextColumn()
+    imgui.TextColored(hc, toU8("пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ")); imgui.NextColumn()
+    imgui.TextColored(hc, toU8("пїЅпїЅпїЅпїЅпїЅпїЅ / пїЅпїЅ")); imgui.NextColumn()
+    imgui.TextColored(hc, toU8("пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ")); imgui.NextColumn()
     imgui.Separator()
 
     local clipper = imgui.ImGuiListClipper(#rows)
@@ -956,12 +956,12 @@ local function drawPointsTableForResource(res, now_ts, list_height)
 
             imgui.Text(tostring(item.idx)); imgui.NextColumn()
             imgui.Text(item.cstr); imgui.NextColumn()
-            if last_p > 0 then imgui.Text(toU8(string.format("%s (%dм)", os.date("%H:%M:%S", last_p), math.floor((now_ts - last_p) / 60))))
-            else imgui.TextDisabled(toU8("Нет данных")) end
+            if last_p > 0 then imgui.Text(toU8(string.format("%s (%dпїЅ)", os.date("%H:%M:%S", last_p), math.floor((now_ts - last_p) / 60))))
+            else imgui.TextDisabled(toU8("пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ")) end
             imgui.NextColumn()
 
             if item.ready then
-                imgui.TextColored(rgba(0.0, 0.82, 0.42, 1.0), toU8(streak > 0 and string.format("ГОТОВО (пусто x%d)", streak) or "ГОТОВО"))
+                imgui.TextColored(rgba(0.0, 0.82, 0.42, 1.0), toU8(streak > 0 and string.format("пїЅпїЅпїЅпїЅпїЅпїЅ (пїЅпїЅпїЅпїЅпїЅ x%d)", streak) or "пїЅпїЅпїЅпїЅпїЅпїЅ"))
             else
                 local m, s = math.floor(item.rem / 60), item.rem % 60
                 imgui.TextColored(last_c > last_p and rgba(1.0, 0.78, 0.20, 1.0) or rgba(0.72, 0.75, 0.82, 1.0), string.format("%02d:%02d", m, s))
@@ -992,14 +992,14 @@ local function drawLeftNav()
     imgui.Separator()
 
     for _, item in ipairs({
-        { id = "MAIN", label = "Главная" },
-        { id = "RES_MANAGE", label = "Менеджер ресов" },
-        { id = "UI_COLORS", label = "Темы и бинды" }
+        { id = "MAIN", label = "пїЅпїЅпїЅпїЅпїЅпїЅпїЅ" },
+        { id = "RES_MANAGE", label = "пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ" },
+        { id = "UI_COLORS", label = "пїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅ" }
     }) do
         if drawNavButton(item.label, "nav_" .. item.id, 182, 32, S.tab == item.id) then S.tab = item.id end
     end
 
-    imgui.Spacing(); imgui.TextDisabled(toU8("РЕСУРСЫ")); imgui.Separator()
+    imgui.Spacing(); imgui.TextDisabled(toU8("пїЅпїЅпїЅпїЅпїЅпїЅпїЅ")); imgui.Separator()
     for _, mid in ipairs(S.res_order) do
         local r = S.resources[mid]
         if r then
@@ -1013,8 +1013,8 @@ local function drawLeftNav()
 
     imgui.SetCursorPosY(538); imgui.Separator()
     local act = getActiveRes()
-    imgui.TextDisabled(toU8("Актив: " .. (act and act.name or "-")))
-    imgui.TextDisabled(toU8("Профилей: " .. tostring(#S.res_order)))
+    imgui.TextDisabled(toU8("пїЅпїЅпїЅпїЅпїЅ: " .. (act and act.name or "-")))
+    imgui.TextDisabled(toU8("пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ: " .. tostring(#S.res_order)))
     imgui.EndChild()
 end
 
@@ -1023,18 +1023,18 @@ local function drawMainTab(act, now_ts)
 
     imgui.BeginChild("StatsCard", imgui.ImVec2(0, 72), true)
     local per_hour = S.tot_sec > 0 and (S.tot_col / (S.tot_sec / 3600.0)) or 0.0
-    imgui.TextColored(rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 1.0), toU8("СТАТИСТИКА ЗА ВСЁ ВРЕМЯ")); imgui.SameLine()
-    imgui.Text(toU8(string.format("| %d шт. | %s | %.1f шт./ч", S.tot_col, formatDuration(S.tot_sec), per_hour)))
+    imgui.TextColored(rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 1.0), toU8("пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅСЁ пїЅпїЅпїЅпїЅпїЅ")); imgui.SameLine()
+    imgui.Text(toU8(string.format("| %d пїЅпїЅ. | %s | %.1f пїЅпїЅ./пїЅ", S.tot_col, formatDuration(S.tot_sec), per_hour)))
 
-    imgui.TextColored(rgba(0.0, 0.82, 0.42, 1.0), toU8("ТЕКУЩАЯ СЕССИЯ")); imgui.SameLine()
+    imgui.TextColored(rgba(0.0, 0.82, 0.42, 1.0), toU8("пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ")); imgui.SameLine()
     local sess_hour = S.ses_sec > 10 and (S.ses_col / (S.ses_sec / 3600.0)) or 0.0
-    imgui.Text(toU8(string.format("| %d шт. | %s | %.1f шт./ч", S.ses_col, formatDuration(S.ses_sec), sess_hour)))
+    imgui.Text(toU8(string.format("| %d пїЅпїЅ. | %s | %.1f пїЅпїЅ./пїЅ", S.ses_col, formatDuration(S.ses_sec), sess_hour)))
     imgui.SameLine(592)
-    if imgui.SmallButton(toU8("Сброс статы")) then S.tot_col = 0; S.tot_sec = 0; S.ses_col = 0; S.ses_sec = 0; saveTimersToFile() end
+    if imgui.SmallButton(toU8("пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ")) then S.tot_col = 0; S.tot_sec = 0; S.ses_col = 0; S.ses_sec = 0; saveTimersToFile() end
     imgui.EndChild()
 
     imgui.BeginChild("ControlCard", imgui.ImVec2(0, 186), true)
-    imgui.TextColored(rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 1.0), toU8("УПРАВЛЕНИЕ И РЕСУРС"))
+    imgui.TextColored(rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 1.0), toU8("пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅ"))
     for _, mid in ipairs(S.res_order) do
         local r = S.resources[mid]
         if r then
@@ -1047,56 +1047,56 @@ local function drawMainTab(act, now_ts)
     end
 
     local resp_info = S.est_respawn > 0
-        and string.format("~%dм %02dс (%d зам.)", math.floor(S.est_respawn / 60), S.est_respawn % 60, #S.samples)
-        or string.format("калибровка (%d/3)", #S.samples)
+        and string.format("~%dпїЅ %02dпїЅ (%d пїЅпїЅпїЅ.)", math.floor(S.est_respawn / 60), S.est_respawn % 60, #S.samples)
+        or string.format("пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ (%d/3)", #S.samples)
 
-    imgui.TextDisabled(toU8(string.format("[%s  ID:%d]  Точек: %d  |  Готово: %d  |  КД: %dм/%dм  |  Респавн: %s",
+    imgui.TextDisabled(toU8(string.format("[%s  ID:%d]  пїЅпїЅпїЅпїЅпїЅ: %d  |  пїЅпїЅпїЅпїЅпїЅпїЅ: %d  |  пїЅпїЅ: %dпїЅ/%dпїЅ  |  пїЅпїЅпїЅпїЅпїЅпїЅпїЅ: %s",
         act and act.name or "-", act and act.id or 0, act and #act.coords or 0, ready_count,
         math.floor((act and act.pickup_cd or CONST.pickup_cd) / 60),
         math.floor((act and act.empty_cd or CONST.empty_cd) / 60), resp_info)))
 
-    if imgui.Button(toU8(S.wh and "WH: ВКЛ" or "WH: ВЫКЛ"), imgui.ImVec2(76, 26)) then S.wh = not S.wh; saveTimersToFile() end; imgui.SameLine()
-    if imgui.Button(toU8(S.id_render and "ID: ВКЛ" or "ID: ВЫКЛ"), imgui.ImVec2(74, 26)) then S.id_render = not S.id_render end; imgui.SameLine()
-    if imgui.Button(toU8(S.mode == "STREAM" and "Стоп STREAM" or "Старт STREAM"), imgui.ImVec2(106, 26)) then setMode(S.mode == "STREAM" and "OFF" or "STREAM") end; imgui.SameLine()
-    if imgui.Button(toU8(S.mode == "FARM" and "Стоп FARM" or "Старт FARM"), imgui.ImVec2(96, 26)) then
+    if imgui.Button(toU8(S.wh and "WH: пїЅпїЅпїЅ" or "WH: пїЅпїЅпїЅпїЅ"), imgui.ImVec2(76, 26)) then S.wh = not S.wh; saveTimersToFile() end; imgui.SameLine()
+    if imgui.Button(toU8(S.id_render and "ID: пїЅпїЅпїЅ" or "ID: пїЅпїЅпїЅпїЅ"), imgui.ImVec2(74, 26)) then S.id_render = not S.id_render end; imgui.SameLine()
+    if imgui.Button(toU8(S.mode == "STREAM" and "пїЅпїЅпїЅпїЅ STREAM" or "пїЅпїЅпїЅпїЅпїЅ STREAM"), imgui.ImVec2(106, 26)) then setMode(S.mode == "STREAM" and "OFF" or "STREAM") end; imgui.SameLine()
+    if imgui.Button(toU8(S.mode == "FARM" and "пїЅпїЅпїЅпїЅ FARM" or "пїЅпїЅпїЅпїЅпїЅ FARM"), imgui.ImVec2(96, 26)) then
         if S.mode == "FARM" then setMode("OFF") elseif act and #act.coords > 0 then setMode("FARM") end
     end; imgui.SameLine()
-    if imgui.Button(toU8(S.mode == "SCAN" and "Стоп SCAN" or "Старт SCAN"), imgui.ImVec2(96, 26)) then setMode(S.mode == "SCAN" and "OFF" or "SCAN") end; imgui.SameLine()
+    if imgui.Button(toU8(S.mode == "SCAN" and "пїЅпїЅпїЅпїЅ SCAN" or "пїЅпїЅпїЅпїЅпїЅ SCAN"), imgui.ImVec2(96, 26)) then setMode(S.mode == "SCAN" and "OFF" or "SCAN") end; imgui.SameLine()
     if #S.unloaded > 0 then
-        if imgui.Button(toU8(string.format("Вернуть (%d)", #S.unloaded)), imgui.ImVec2(96, 26)) then reloadOtherScripts() end
-    elseif imgui.Button(toU8(string.format("Выгрузить (%d)", getActiveOtherScriptsCount())), imgui.ImVec2(104, 26)) then
+        if imgui.Button(toU8(string.format("пїЅпїЅпїЅпїЅпїЅпїЅпїЅ (%d)", #S.unloaded)), imgui.ImVec2(96, 26)) then reloadOtherScripts() end
+    elseif imgui.Button(toU8(string.format("пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ (%d)", getActiveOtherScriptsCount())), imgui.ImVec2(104, 26)) then
         unloadOtherScripts()
     end
 
-    if imgui.Checkbox(toU8("Только готовые"), B.only_ready) then saveTimersToFile() end; imgui.SameLine()
-    if imgui.Checkbox(toU8("Запись при виде") .. "##res_seen", B.res_seen) and act then act.auto_seen = B.res_seen.v; saveExtraResourcesIndex() end; imgui.SameLine()
-    if imgui.Checkbox(toU8("Чистилка (20 ТП)") .. "##res_cln", B.res_clean) and act then act.cleaner_enabled = B.res_clean.v; saveExtraResourcesIndex() end; imgui.SameLine()
-    if imgui.Checkbox(toU8("Авто-КД"), B.auto_cd) then if B.auto_cd.v then recalcAutoCooldown() end; saveTimersToFile() end; imgui.SameLine()
-    if imgui.Checkbox(toU8("Чат"), B.chat_notify) then saveTimersToFile() end
+    if imgui.Checkbox(toU8("пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ"), B.only_ready) then saveTimersToFile() end; imgui.SameLine()
+    if imgui.Checkbox(toU8("пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅ") .. "##res_seen", B.res_seen) and act then act.auto_seen = B.res_seen.v; saveExtraResourcesIndex() end; imgui.SameLine()
+    if imgui.Checkbox(toU8("пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ (20 пїЅпїЅ)") .. "##res_cln", B.res_clean) and act then act.cleaner_enabled = B.res_clean.v; saveExtraResourcesIndex() end; imgui.SameLine()
+    if imgui.Checkbox(toU8("пїЅпїЅпїЅпїЅ-пїЅпїЅ"), B.auto_cd) then if B.auto_cd.v then recalcAutoCooldown() end; saveTimersToFile() end; imgui.SameLine()
+    if imgui.Checkbox(toU8("пїЅпїЅпїЅ"), B.chat_notify) then saveTimersToFile() end
 
     imgui.PushItemWidth(135)
-    if imgui.SliderInt(toU8("КД сбора (м)") .. "##sl_pcd", B.pcd, 1, 60) and act then
+    if imgui.SliderInt(toU8("пїЅпїЅ пїЅпїЅпїЅпїЅпїЅ (пїЅ)") .. "##sl_pcd", B.pcd, 1, 60) and act then
         B.auto_cd.v = false; act.pickup_cd = B.pcd.v * 60; CONST.pickup_cd = act.pickup_cd; saveExtraResourcesIndex(); S.dirty = true; invalidateUICache()
     end
     imgui.PopItemWidth(); imgui.SameLine()
     imgui.PushItemWidth(135)
-    if imgui.SliderInt(toU8("КД пусто (м)") .. "##sl_ecd", B.ecd, 0, 30) and act then
+    if imgui.SliderInt(toU8("пїЅпїЅ пїЅпїЅпїЅпїЅпїЅ (пїЅ)") .. "##sl_ecd", B.ecd, 0, 30) and act then
         B.auto_cd.v = false; act.empty_cd = B.ecd.v * 60; CONST.empty_cd = act.empty_cd; saveExtraResourcesIndex(); S.dirty = true; invalidateUICache()
     end
     imgui.PopItemWidth(); imgui.SameLine()
     imgui.PushItemWidth(115)
-    if imgui.SliderFloat(toU8("Прогруз (с)") .. "##sl_dly", B.delay, 0.35, 1.20, "%.2f") then S.dirty = true end
+    if imgui.SliderFloat(toU8("пїЅпїЅпїЅпїЅпїЅпїЅпїЅ (пїЅ)") .. "##sl_dly", B.delay, 0.35, 1.20, "%.2f") then S.dirty = true end
     imgui.PopItemWidth()
 
     imgui.PushItemWidth(185)
-    imgui.InputText("##search_pts", B.search); drawInputPlaceholder(B.search, "Поиск по X / Y...")
+    imgui.InputText("##search_pts", B.search); drawInputPlaceholder(B.search, "пїЅпїЅпїЅпїЅпїЅ пїЅпїЅ X / Y...")
     imgui.PopItemWidth(); imgui.SameLine()
-    if imgui.Button(toU8("Сброс калибровки"), imgui.ImVec2(148, 24)) then
+    if imgui.Button(toU8("пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ"), imgui.ImVec2(148, 24)) then
         S.samples = {}; S.est_respawn = 0; B.auto_cd.v = true; CONST.pickup_cd = 600; CONST.empty_cd = 180
         syncResourceUIControls(act); saveTimersToFile(); invalidateUICache()
     end
     imgui.SameLine()
-    if imgui.Button(toU8("Сброс КД реса"), imgui.ImVec2(142, 24)) and act then
+    if imgui.Button(toU8("пїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅ"), imgui.ImVec2(142, 24)) and act then
         act.pickup_times = {}; act.check_times = {}; act.empty_streaks = {}; act.tp_fails = {}; S.farm_idx = 1; saveTimersToFile(); invalidateUICache()
     end
     imgui.EndChild()
@@ -1106,15 +1106,15 @@ end
 
 local function drawManageTab()
     imgui.BeginChild("ResCreateCard", imgui.ImVec2(0, 142), true)
-    imgui.TextColored(rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 1.0), toU8("НОВЫЙ РЕСУРС И ЗАХВАТ ОБЪЕКТА"))
+    imgui.TextColored(rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 1.0), toU8("пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ"))
     imgui.Separator()
 
-    imgui.PushItemWidth(115); imgui.InputText("##resid", B.new_id); drawInputPlaceholder(B.new_id, "ID модели"); imgui.PopItemWidth(); imgui.SameLine()
-    imgui.PushItemWidth(185); imgui.InputText("##resname", B.new_name); drawInputPlaceholder(B.new_name, "Название ресурса"); imgui.PopItemWidth(); imgui.SameLine()
-    imgui.PushItemWidth(92); imgui.InputText("##pcd", B.new_pcd); drawInputPlaceholder(B.new_pcd, "КД сб (м)"); imgui.PopItemWidth(); imgui.SameLine()
-    imgui.PushItemWidth(92); imgui.InputText("##ecd", B.new_ecd); drawInputPlaceholder(B.new_ecd, "КД пуст (м)"); imgui.PopItemWidth()
+    imgui.PushItemWidth(115); imgui.InputText("##resid", B.new_id); drawInputPlaceholder(B.new_id, "ID пїЅпїЅпїЅпїЅпїЅпїЅ"); imgui.PopItemWidth(); imgui.SameLine()
+    imgui.PushItemWidth(185); imgui.InputText("##resname", B.new_name); drawInputPlaceholder(B.new_name, "пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ"); imgui.PopItemWidth(); imgui.SameLine()
+    imgui.PushItemWidth(92); imgui.InputText("##pcd", B.new_pcd); drawInputPlaceholder(B.new_pcd, "пїЅпїЅ пїЅпїЅ (пїЅ)"); imgui.PopItemWidth(); imgui.SameLine()
+    imgui.PushItemWidth(92); imgui.InputText("##ecd", B.new_ecd); drawInputPlaceholder(B.new_ecd, "пїЅпїЅ пїЅпїЅпїЅпїЅ (пїЅ)"); imgui.PopItemWidth()
 
-    if imgui.Button(toU8("Создать вкладку ресурса"), imgui.ImVec2(205, 28)) then
+    if imgui.Button(toU8("пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ"), imgui.ImVec2(205, 28)) then
         local mid = tonumber(B.new_id.v)
         if mid and mid > 0 then
             local pcd = tonumber(B.new_pcd.v) and (tonumber(B.new_pcd.v) * 60) or CONST.pickup_cd
@@ -1126,7 +1126,7 @@ local function drawManageTab()
         end
     end
     imgui.SameLine()
-    if imgui.Button(toU8("Захватить ближайший объект"), imgui.ImVec2(235, 28)) then
+    if imgui.Button(toU8("пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ"), imgui.ImVec2(235, 28)) then
         local px, py, pz = getCharCoordinates(PLAYER_PED)
         local all_objs = getAllObjects()
         local best_obj, best_d = nil, 8.0
@@ -1144,7 +1144,7 @@ local function drawManageTab()
         end
         if best_obj then
             local typed = fromU8(B.new_name.v)
-            local lbl = (typed ~= "" and typed) or ("Ресурс_" .. best_obj.id)
+            local lbl = (typed ~= "" and typed) or ("пїЅпїЅпїЅпїЅпїЅпїЅ_" .. best_obj.id)
             local r = ensureResource(best_obj.id, lbl, CONST.pickup_cd, CONST.empty_cd, false, true)
             if r then
                 addCoordToResource(r, best_obj.x, best_obj.y, best_obj.z)
@@ -1154,27 +1154,27 @@ local function drawManageTab()
         end
     end
     imgui.SameLine()
-    if imgui.Button(toU8(S.id_render and "Рендер ID: ВКЛ" or "Рендер ID: ВЫКЛ"), imgui.ImVec2(145, 28)) then S.id_render = not S.id_render end
+    if imgui.Button(toU8(S.id_render and "пїЅпїЅпїЅпїЅпїЅпїЅ ID: пїЅпїЅпїЅ" or "пїЅпїЅпїЅпїЅпїЅпїЅ ID: пїЅпїЅпїЅпїЅ"), imgui.ImVec2(145, 28)) then S.id_render = not S.id_render end
     imgui.EndChild()
 
     imgui.BeginChild("ResListCard", imgui.ImVec2(0, 0), true)
-    imgui.TextColored(rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 1.0), toU8(string.format("ЗАРЕГИСТРИРОВАННЫЕ РЕСУРСЫ (%d)", #S.res_order)))
+    imgui.TextColored(rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 1.0), toU8(string.format("пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ (%d)", #S.res_order)))
     imgui.Separator()
 
     for idx, mid in ipairs(S.res_order) do
         local r = S.resources[mid]
         if r then
-            imgui.Text(toU8(string.format("#%d  |  %s  (ID: %d)  |  Точек: %d", idx, r.name, r.id, #r.coords)))
+            imgui.Text(toU8(string.format("#%d  |  %s  (ID: %d)  |  пїЅпїЅпїЅпїЅпїЅ: %d", idx, r.name, r.id, #r.coords)))
             imgui.SameLine()
-            if imgui.SmallButton(toU8("Вкладка") .. "##openres" .. mid) then
+            if imgui.SmallButton(toU8("пїЅпїЅпїЅпїЅпїЅпїЅпїЅ") .. "##openres" .. mid) then
                 S.tab = "RES_" .. tostring(mid); S.active_res_id = mid; S.edit_id = nil; syncResourceUIControls(r); saveUIConfig()
             end
             imgui.SameLine()
-            if imgui.SmallButton(toU8("На главную") .. "##mainres" .. mid) then
+            if imgui.SmallButton(toU8("пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ") .. "##mainres" .. mid) then
                 S.active_res_id = mid; S.tab = "MAIN"; syncResourceUIControls(r); saveUIConfig()
             end
             imgui.SameLine()
-            if imgui.SmallButton(toU8("Удалить") .. "##delres" .. mid) then deleteResourceTab(mid); break end
+            if imgui.SmallButton(toU8("пїЅпїЅпїЅпїЅпїЅпїЅпїЅ") .. "##delres" .. mid) then deleteResourceTab(mid); break end
         end
     end
     imgui.EndChild()
@@ -1182,29 +1182,29 @@ end
 
 local function drawThemeTab()
     imgui.BeginChild("BindUpdateCard", imgui.ImVec2(0, 118), true)
-    imgui.TextColored(rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 1.0), toU8(string.format("FARM HELPER v%s  |  БИНДЫ И ОБНОВЛЕНИЯ", SCRIPT_VERSION)))
+    imgui.TextColored(rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 1.0), toU8(string.format("FARM HELPER v%s  |  пїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ", SCRIPT_VERSION)))
     imgui.Separator()
 
-    imgui.Text(toU8("Хоткей меню: " .. FN_getComboLabel(UI.hotkey_combo)))
+    imgui.Text(toU8("пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ: " .. FN_getComboLabel(UI.hotkey_combo)))
     imgui.SameLine()
-    if imgui.Button(toU8(UI.waiting_key and "Нажми клавиши..." or "Задать хоткей"), imgui.ImVec2(180, 26)) then
+    if imgui.Button(toU8(UI.waiting_key and "пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ..." or "пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ"), imgui.ImVec2(180, 26)) then
         UI.waiting_key = not UI.waiting_key; UI.captured_keys = {}
     end
     imgui.SameLine()
-    if imgui.Button(toU8("Проверить обнову"), imgui.ImVec2(150, 26)) then checkGithubUpdate(false) end
-    imgui.TextDisabled(toU8("Открытие/закрытие по хоткею или клавише ESC."))
+    if imgui.Button(toU8("пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ"), imgui.ImVec2(150, 26)) then checkGithubUpdate(false) end
+    imgui.TextDisabled(toU8("пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ/пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ ESC."))
     imgui.EndChild()
 
     imgui.BeginChild("ThemeCard", imgui.ImVec2(0, 0), true)
-    imgui.TextColored(rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 1.0), toU8("ЦВЕТА И ПРЕСЕТЫ"))
+    imgui.TextColored(rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 1.0), toU8("пїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ"))
     imgui.Separator()
 
     imgui.PushItemWidth(250)
     local ch = false
-    if imgui.ColorEdit3(toU8("Акцент"), UI.accent) then ch = true end
-    if imgui.ColorEdit3(toU8("Фон меню"), UI.panel_bg) then ch = true end
-    if imgui.ColorEdit3(toU8("Фон элементов"), UI.item_bg) then ch = true end
-    if imgui.ColorEdit3(toU8("Текст"), UI.text_col) then ch = true end
+    if imgui.ColorEdit3(toU8("пїЅпїЅпїЅпїЅпїЅпїЅ"), UI.accent) then ch = true end
+    if imgui.ColorEdit3(toU8("пїЅпїЅпїЅ пїЅпїЅпїЅпїЅ"), UI.panel_bg) then ch = true end
+    if imgui.ColorEdit3(toU8("пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ"), UI.item_bg) then ch = true end
+    if imgui.ColorEdit3(toU8("пїЅпїЅпїЅпїЅпїЅ"), UI.text_col) then ch = true end
     imgui.PopItemWidth()
     if ch then saveUIConfig() end
 
@@ -1231,35 +1231,35 @@ local function drawResourceTab(mid, now_ts)
 
     imgui.BeginChild("ResHeaderCard", imgui.ImVec2(0, 132), true)
     imgui.TextColored(rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 1.0),
-        toU8(string.format("%s  |  ID: %d  |  Точек: %d  |  Готово: %d", r.name, r.id, #r.coords, ready_c)))
-    imgui.TextDisabled(toU8("Файл: " .. tostring(r.file)))
+        toU8(string.format("%s  |  ID: %d  |  пїЅпїЅпїЅпїЅпїЅ: %d  |  пїЅпїЅпїЅпїЅпїЅпїЅ: %d", r.name, r.id, #r.coords, ready_c)))
+    imgui.TextDisabled(toU8("пїЅпїЅпїЅпїЅ: " .. tostring(r.file)))
 
     if S.edit_id ~= mid then
-        if imgui.SmallButton(toU8("Ред. имя / ID") .. "##startedit_" .. mid) then
+        if imgui.SmallButton(toU8("пїЅпїЅпїЅ. пїЅпїЅпїЅ / ID") .. "##startedit_" .. mid) then
             S.edit_id = mid; B.edit_name.v = toU8(r.name); B.edit_id.v = tostring(r.id)
         end
     else
-        imgui.PushItemWidth(160); imgui.InputText("##editname_" .. mid, B.edit_name); drawInputPlaceholder(B.edit_name, "Название ресурса"); imgui.PopItemWidth(); imgui.SameLine()
-        imgui.PushItemWidth(90); imgui.InputText("##editid_" .. mid, B.edit_id); drawInputPlaceholder(B.edit_id, "ID модели"); imgui.PopItemWidth(); imgui.SameLine()
-        if imgui.SmallButton(toU8("Сохранить") .. "##saveedit_" .. mid) then
+        imgui.PushItemWidth(160); imgui.InputText("##editname_" .. mid, B.edit_name); drawInputPlaceholder(B.edit_name, "пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ"); imgui.PopItemWidth(); imgui.SameLine()
+        imgui.PushItemWidth(90); imgui.InputText("##editid_" .. mid, B.edit_id); drawInputPlaceholder(B.edit_id, "ID пїЅпїЅпїЅпїЅпїЅпїЅ"); imgui.PopItemWidth(); imgui.SameLine()
+        if imgui.SmallButton(toU8("пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ") .. "##saveedit_" .. mid) then
             if renameAndRetargetResource(mid, fromU8(B.edit_name.v), tonumber(B.edit_id.v)) then S.edit_id = nil end
         end
         imgui.SameLine()
-        if imgui.SmallButton(toU8("Отмена") .. "##canceledit_" .. mid) then S.edit_id = nil end
+        if imgui.SmallButton(toU8("пїЅпїЅпїЅпїЅпїЅпїЅ") .. "##canceledit_" .. mid) then S.edit_id = nil end
     end
     imgui.SameLine()
-    if imgui.SmallButton(toU8("Удалить вкладку") .. "##deltab_" .. mid) then deleteResourceTab(mid); S.edit_id = nil end
+    if imgui.SmallButton(toU8("пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ") .. "##deltab_" .. mid) then deleteResourceTab(mid); S.edit_id = nil end
 
-    if imgui.Checkbox(toU8("Запись при виде") .. "##tabseen_" .. mid, B.res_seen) then r.auto_seen = B.res_seen.v; saveExtraResourcesIndex() end
+    if imgui.Checkbox(toU8("пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅ") .. "##tabseen_" .. mid, B.res_seen) then r.auto_seen = B.res_seen.v; saveExtraResourcesIndex() end
     imgui.SameLine()
-    if imgui.Checkbox(toU8("Чистилка (20 ТП)") .. "##tabcln_" .. mid, B.res_clean) then r.cleaner_enabled = B.res_clean.v; saveExtraResourcesIndex() end
+    if imgui.Checkbox(toU8("пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ (20 пїЅпїЅ)") .. "##tabcln_" .. mid, B.res_clean) then r.cleaner_enabled = B.res_clean.v; saveExtraResourcesIndex() end
 
-    if imgui.Button(toU8(S.mode == "FARM" and S.active_res_id == mid and "Стоп FARM" or "Старт FARM") .. "##rmode_" .. mid, imgui.ImVec2(175, 26)) then
+    if imgui.Button(toU8(S.mode == "FARM" and S.active_res_id == mid and "пїЅпїЅпїЅпїЅ FARM" or "пїЅпїЅпїЅпїЅпїЅ FARM") .. "##rmode_" .. mid, imgui.ImVec2(175, 26)) then
         if S.mode == "FARM" and S.active_res_id == mid then setMode("OFF")
         else S.active_res_id = mid; syncResourceUIControls(r); saveUIConfig(); if #r.coords > 0 then setMode("FARM") end end
     end
     imgui.SameLine()
-    if imgui.Button(toU8("Записать объект") .. "##capobj_" .. mid, imgui.ImVec2(185, 26)) then
+    if imgui.Button(toU8("пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ") .. "##capobj_" .. mid, imgui.ImVec2(185, 26)) then
         local px, py, pz = getCharCoordinates(PLAYER_PED)
         local all_objs = getAllObjects()
         local best_o, best_d = nil, 12.0
@@ -1791,7 +1791,7 @@ function main()
             if #UI.captured_keys > 0 and not any_d then
                 UI.hotkey_combo = UI.captured_keys; UI.captured_keys = {}; UI.waiting_key = false
                 UI.hotkey_just_toggled = now_c + 0.25; saveUIConfig()
-                sampAddChatMessage(string.format("{00D26A}[Farm Helper] {FFFFFF}Хоткей сохранён: {FFFF00}%s", FN_getComboLabel(UI.hotkey_combo)), -1)
+                sampAddChatMessage(string.format("{00D26A}[Farm Helper] {FFFFFF}пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ: {FFFF00}%s", FN_getComboLabel(UI.hotkey_combo)), -1)
             end
         elseif now_c >= UI.hotkey_just_toggled and not sampIsChatInputActive() and not sampIsDialogActive() and not isSampfuncsConsoleActive() and not sampIsScoreboardOpen() then
             if isComboPressed(UI.hotkey_combo) then B.win.v = not B.win.v; UI.hotkey_just_toggled = now_c + 0.25 end
