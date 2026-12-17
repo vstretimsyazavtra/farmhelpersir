@@ -6,7 +6,7 @@ local encoding = require 'encoding'
 encoding.default = 'CP1251'
 local u8 = encoding.UTF8
 
-local SCRIPT_VERSION = "1.7"
+local SCRIPT_VERSION = "1.8"
 local VERSION_URL = "https://raw.githubusercontent.com/vstretimsyazavtra/farmhelpersir/main/version.json"
 
 local CFG_DIR = getWorkingDirectory() .. "\\myconfigs"
@@ -1508,7 +1508,7 @@ function moveCharacter(x, y, z)
             setCarCollision(car, false)
             freezeCarPosition(car, true)
             setCarCoordinates(car, x, y, z)
-            setCarVelocity(car, 0.0, 0.0, 0.0)
+            setCarForwardSpeed(car, 0.0)
             S.sync_pos = { x = x, y = y, z = z, in_car = true }
             return
         end
@@ -1526,7 +1526,7 @@ function teleportToTarget(tx, ty, tz, key, model_id)
             setCarCollision(car, true)
             freezeCarPosition(car, false)
             setCarCoordinates(car, tx, ty, tz + 0.6)
-            setCarVelocity(car, 0.0, 0.0, 0.0)
+            setCarForwardSpeed(car, 0.0)
             S.sync_pos = { x = tx, y = ty, z = tz + 0.6, in_car = true }
             return
         end
