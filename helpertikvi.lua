@@ -177,7 +177,7 @@ local function ensureConfigDir()
 end
 
 function makeKey(x, y, z)
-    return string.format("%.0f_%.0f_%.0f", x, y, z)
+    return string.format("%.0f_%.0f_%.0f", tonumber(x) or 0, tonumber(y) or 0, tonumber(z) or 0)
 end
 
 local function getResourceFilePath(model_id)
@@ -203,8 +203,9 @@ function isIgnored(x, y, z)
     if S.ignored[key] then return true end
     for k, _ in pairs(S.ignored) do
         local kx, ky, kz = k:match("([%-%.%d]+)_([%-%.%d]+)_([%-%.%d]+)")
-        if kx and ky and kz then
-            if math.abs(tonumber(kx) - x) < CONST.dedup_rad and math.abs(tonumber(ky) - y) < CONST.dedup_rad and math.abs(tonumber(kz) - z) < CONST.dedup_rad then
+        local nkx, nky, nkz = tonumber(kx), tonumber(ky), tonumber(kz)
+        if nkx and nky and nkz then
+            if math.abs(nkx - x) < CONST.dedup_rad and math.abs(nky - y) < CONST.dedup_rad and math.abs(nkz - z) < CONST.dedup_rad then
                 return true
             end
         end
@@ -291,7 +292,8 @@ local function loadIgnoreFile()
     if not f then return end
     for line in f:lines() do
         local x, y, z = line:match("([%-%.%d]+),%s*([%-%.%d]+),%s*([%-%.%d]+)")
-        if x and y and z then S.ignored[makeKey(tonumber(x), tonumber(y), tonumber(z))] = true end
+        local nx, ny, nz = tonumber(x), tonumber(y), tonumber(z)
+        if nx and ny and nz then S.ignored[makeKey(nx, ny, nz)] = true end
     end
     f:close()
 end
@@ -304,8 +306,8 @@ local function loadResourceCoords(res, source_path)
     if not f then return end
     for line in f:lines() do
         local x, y, z = line:match("([%-%.%d]+),%s*([%-%.%d]+),%s*([%-%.%d]+)")
-        if x and y and z then
-            local nx, ny, nz = tonumber(x), tonumber(y), tonumber(z)
+        local nx, ny, nz = tonumber(x), tonumber(y), tonumber(z)
+        if nx and ny and nz then
             local key = makeKey(nx, ny, nz)
             if not res.seen_map[key] and not isIgnored(nx, ny, nz) then
                 local dup = false
@@ -471,7 +473,8 @@ local function findKeyInTable(tbl, x, y, z)
     if tbl[key] ~= nil then return key end
     for k, _ in pairs(tbl) do
         local kx, ky, kz = k:match("([%-%.%d]+)_([%-%.%d]+)_([%-%.%d]+)")
-        if kx and ky and kz and math.abs(tonumber(kx) - x) < CONST.dedup_rad and math.abs(tonumber(ky) - y) < CONST.dedup_rad and math.abs(tonumber(kz) - z) < CONST.dedup_rad then
+        local nkx, nky, nkz = tonumber(kx), tonumber(ky), tonumber(kz)
+        if nkx and nky and nkz and math.abs(nkx - x) < CONST.dedup_rad and math.abs(nky - y) < CONST.dedup_rad and math.abs(nkz - z) < CONST.dedup_rad then
             return k
         end
     end
