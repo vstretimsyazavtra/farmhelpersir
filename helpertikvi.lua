@@ -5,7 +5,7 @@ local encoding = require 'encoding'
 encoding.default = 'CP1251'
 local u8 = encoding.UTF8
 
-local SCRIPT_VERSION = "1.1"
+local SCRIPT_VERSION = "1.2"
 local VERSION_URL = "https://raw.githubusercontent.com/vstretimsyazavtra/farmhelpersir/main/version.json"
 
 local cyr_font = nil
@@ -45,12 +45,12 @@ local function endCyrFont(pushed)
 end
 
 local CONFIG_DIR = getWorkingDirectory() .. "\\myconfigs"
-local IGNORE_PATH = CONFIG_DIR .. "\\pumpkins_ignore.txt"
-local TIMERS_PATH = CONFIG_DIR .. "\\pumpkins_timers.txt"
-local RESPAWN_LOG_PATH = CONFIG_DIR .. "\\pumpkins_respawn_log.txt"
+local IGNORE_PATH = CONFIG_DIR .. "\\farmhelper_ignore.txt"
+local TIMERS_PATH = CONFIG_DIR .. "\\farmhelper_timers.txt"
+local RESPAWN_LOG_PATH = CONFIG_DIR .. "\\farmhelper_respawn_log.txt"
 local UI_CFG_PATH = CONFIG_DIR .. "\\farmhelper_ui.ini"
 local EXTRA_RES_INDEX_PATH = CONFIG_DIR .. "\\extra_resources.txt"
-local LEGACY_PUMPKINS_FILE = CONFIG_DIR .. "\\pumpkins_coords.txt"
+local LEGACY_COORDS_FILE = CONFIG_DIR .. "\\farmhelper_coords.txt"
 
 local DEFAULT_SNOWBALL_ID = 15557
 local PICKUP_COOLDOWN = 600
@@ -121,15 +121,17 @@ local edit_res_id = nil
 local edit_name_buf = imgui.ImBuffer(32)
 local edit_id_buf = imgui.ImBuffer(16)
 
+local vh_anim_clock = 0.0
+
 local UI = {
     hotkey_combo = { vkeys.VK_F2 },
     waiting_key = false,
     captured_keys = {},
     hotkey_just_toggled = 0,
-    accent = imgui.ImFloat3(0.95, 0.22, 0.28),
-    panel_bg = imgui.ImFloat3(0.11, 0.13, 0.17),
-    item_bg = imgui.ImFloat3(0.18, 0.21, 0.26),
-    text_col = imgui.ImFloat3(0.95, 0.96, 0.98)
+    accent = imgui.ImFloat3(0.55, 0.40, 0.90),
+    panel_bg = imgui.ImFloat3(0.07, 0.07, 0.09),
+    item_bg = imgui.ImFloat3(0.12, 0.11, 0.17),
+    text_col = imgui.ImFloat3(0.95, 0.95, 0.98)
 }
 
 local function setImFloat3(target, r, g, b)
@@ -177,35 +179,9 @@ local pending_update_reload = false
 local last_update_check_clock = 0
 local update_thread_running = false
 
-local function psDownloadFile(url, out_path)
-    local sep = tostring(url):find("?", 1, true) and "&" or "?"
-    local bust_url = tostring(url) .. sep .. "t=" .. tostring(os.time()) .. tostring(math.random(10, 99))
-    local safe_url = bust_url:gsub('"', '')
-    local safe_out = tostring(out_path):gsub('"', '')
-    local cmd = string.format(
-        'powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; $ProgressPreference = \'SilentlyContinue\'; Invoke-WebRequest -Uri \'%s\' -OutFile \'%s\' -TimeoutSec 20 -UseBasicParsing"',
-        safe_url, safe_out
-    )
-    local rc = os.execute(cmd)
-    return rc == 0 or rc == true
-end
-
-local pending_update_reload = false
-local last_update_check_clock = 0
-local update_thread_running = false
-
 local function withCacheBust(url)
     local sep = tostring(url):find("?", 1, true) and "&" or "?"
     return tostring(url) .. sep .. "t=" .. tostring(os.time()) .. tostring(math.random(10, 99))
-end
-
-local function isHtmlResponse(str)
-    if not str or str == "" then return true end
-    local head = str:sub(1, 512):lower()
-    if head:find("<!doctype", 1, true) or head:find("<html", 1, true) then
-        return true
-    end
-    return false
 end
 
 local function downloadViaCurl(bust_url, out_path)
@@ -245,7 +221,7 @@ local function checkGithubUpdate(silent)
 
     if update_thread_running then
         if not silent then
-            chatMsg("{FFFF00}[Mine Bot] {FFFFFF}Проверка обновления уже идёт...")
+            chatMsg("{FFFF00}[Farm Helper] {FFFFFF}Проверка обновления уже идёт...")
         end
         return
     end
@@ -257,7 +233,7 @@ local function checkGithubUpdate(silent)
     local tmp_lua = CONFIG_DIR .. "\\gh_upd_" .. stamp .. ".lua"
 
     if not silent then
-        chatMsg("{00BFFF}[Mine Bot] {FFFFFF}Проверяю обновления с GitHub...")
+        chatMsg("{00BFFF}[Farm Helper] {FFFFFF}Проверяю обновления с GitHub...")
     end
 
     lua_thread.create(function()
@@ -266,10 +242,10 @@ local function checkGithubUpdate(silent)
         wait(80)
         local raw = readFileAndRemove(tmp_json)
 
-        if (not ok_ver and raw == "") or isHtmlResponse(raw) then
+        if (not ok_ver and raw == "") or raw == "" or raw:find("<!DOCTYPE", 1, true) or raw:find("<html", 1, true) then
             update_thread_running = false
             if not silent then
-                chatMsg("{FF5555}[Mine Bot] {FFFFFF}GitHub вернул HTML/пусто при чтении version.json.")
+                chatMsg("{FF5555}[Farm Helper] {FFFFFF}GitHub вернул HTML/пусто при чтении version.json.")
             end
             return
         end
@@ -278,13 +254,13 @@ local function checkGithubUpdate(silent)
         if not ok_json or type(data) ~= "table" or not data.version or not data.url then
             update_thread_running = false
             if not silent then
-                chatMsg("{FF5555}[Mine Bot] {FFFFFF}Битый JSON в version.json.")
+                chatMsg("{FF5555}[Farm Helper] {FFFFFF}Битый JSON в version.json.")
             end
             return
         end
 
         if tostring(data.version) ~= tostring(SCRIPT_VERSION) then
-            chatMsg(string.format("{00FFFF}[Mine Bot] {FFFFFF}Найдена v%s (у тебя v%s) -> качаю...", tostring(data.version), tostring(SCRIPT_VERSION)))
+            chatMsg(string.format("{00FFFF}[Farm Helper] {FFFFFF}Найдена v%s (у тебя v%s) -> качаю...", tostring(data.version), tostring(SCRIPT_VERSION)))
             local lua_url = withCacheBust(tostring(data.url))
             local ok_lua = downloadViaCurl(lua_url, tmp_lua) or downloadViaPowerShell(lua_url, tmp_lua)
             wait(100)
@@ -292,9 +268,9 @@ local function checkGithubUpdate(silent)
 
             update_thread_running = false
 
-            if isHtmlResponse(code) then
+            if code == "" or code:find("<!DOCTYPE", 1, true) or code:find("<html", 1, true) then
                 if not silent then
-                    chatMsg(string.format("{FF5555}[Mine Bot] {FFFFFF}По ссылке .lua пришёл HTML (ok=%s, len=%d).", tostring(ok_lua), #code))
+                    chatMsg(string.format("{FF5555}[Farm Helper] {FFFFFF}Не удалось скачать .lua (curl/ps=%s, len=%d).", tostring(ok_lua), #code))
                 end
                 return
             end
@@ -306,18 +282,18 @@ local function checkGithubUpdate(silent)
                     df:write(code)
                     df:flush()
                     df:close()
-                    chatMsg("{00FF00}[Mine Bot] {FFFFFF}Обновлено! Перезагружаю скрипт...")
+                    chatMsg("{00FF00}[Farm Helper] {FFFFFF}Обновлено! Перезагружаю скрипт...")
                     pending_update_reload = true
                 elseif not silent then
-                    chatMsg("{FF5555}[Mine Bot] {FFFFFF}Нет доступа на запись в файл скрипта.")
+                    chatMsg("{FF5555}[Farm Helper] {FFFFFF}Нет доступа на запись в файл скрипта.")
                 end
             elseif not silent then
-                chatMsg(string.format("{FF5555}[Mine Bot] {FFFFFF}Скачанный .lua повреждён или обрезан (len=%d).", #code))
+                chatMsg(string.format("{FF5555}[Farm Helper] {FFFFFF}Скачанный .lua повреждён или обрезан (len=%d).", #code))
             end
         else
             update_thread_running = false
             if not silent then
-                chatMsg(string.format("{00FF00}[Mine Bot] {FFFFFF}Уже стоит актуальная версия v%s.", tostring(SCRIPT_VERSION)))
+                chatMsg(string.format("{00FF00}[Farm Helper] {FFFFFF}Уже стоит актуальная версия v%s.", tostring(SCRIPT_VERSION)))
             end
         end
     end)
@@ -545,8 +521,8 @@ local function ensureResource(model_id, name, pcd, ecd, auto_seen, cleaner_en, s
         }
         table.insert(res_order, mid)
         loadResourceCoords(resources[mid], nil)
-        if mid == DEFAULT_SNOWBALL_ID and #resources[mid].coords == 0 and doesFileExist(LEGACY_PUMPKINS_FILE) then
-            loadResourceCoords(resources[mid], LEGACY_PUMPKINS_FILE)
+        if mid == DEFAULT_SNOWBALL_ID and #resources[mid].coords == 0 and doesFileExist(LEGACY_COORDS_FILE) then
+            loadResourceCoords(resources[mid], LEGACY_COORDS_FILE)
             rewriteResourceCoordsFile(resources[mid])
         end
         ensureConfigDir()
@@ -768,7 +744,7 @@ function trackRespawnTimer(res, x, y, z)
             local secs = diff % 60
             local str_time = string.format("%d мин %d сек (%d с)", mins, secs, diff)
             if respawn_chat_notify.v then
-                chatMsg(string.format("{00FFFF}[Mine Bot] {FFFFFF}Респавн [%s]: {FFFF00}%s", res.name, str_time))
+                chatMsg(string.format("{00FFFF}[Farm Helper] {FFFFFF}Респавн [%s]: {FFFF00}%s", res.name, str_time))
             end
             ensureConfigDir()
             local log = io.open(RESPAWN_LOG_PATH, "a")
@@ -875,16 +851,16 @@ function loadUIConfig()
     for line in f:lines() do
         local k, v = line:match("^%s*([%w_]+)%s*=%s*(.-)%s*$")
         if k == "accent" then
-            local c = parseRGB(v, { 0.95, 0.22, 0.28 })
+            local c = parseRGB(v, { 0.55, 0.40, 0.90 })
             setImFloat3(UI.accent, c[1], c[2], c[3])
         elseif k == "panel_bg" then
-            local c = parseRGB(v, { 0.11, 0.13, 0.17 })
+            local c = parseRGB(v, { 0.07, 0.07, 0.09 })
             setImFloat3(UI.panel_bg, c[1], c[2], c[3])
         elseif k == "item_bg" then
-            local c = parseRGB(v, { 0.18, 0.21, 0.26 })
+            local c = parseRGB(v, { 0.12, 0.11, 0.17 })
             setImFloat3(UI.item_bg, c[1], c[2], c[3])
         elseif k == "text_col" then
-            local c = parseRGB(v, { 0.95, 0.96, 0.98 })
+            local c = parseRGB(v, { 0.95, 0.95, 0.98 })
             setImFloat3(UI.text_col, c[1], c[2], c[3])
         elseif k == "hotkey_combo" then
             local parsed = {}
@@ -905,51 +881,56 @@ function loadUIConfig()
     f:close()
 end
 
-function applyImguiStyle()
+local function applyVelocityStyle()
     imgui.SwitchContext()
     local style = imgui.GetStyle()
     local colors = style.Colors
     local col = imgui.Col
 
-    local ar, ag, ab = UI.accent.v[1], UI.accent.v[2], UI.accent.v[3]
+    local pulse = (math.sin(vh_anim_clock * 2.2) + 1.0) * 0.5
+    local ar = clamp01(UI.accent.v[1] + pulse * 0.08)
+    local ag = clamp01(UI.accent.v[2] + pulse * 0.06)
+    local ab = clamp01(UI.accent.v[3] + pulse * 0.08)
+
     local pr, pg, pb = UI.panel_bg.v[1], UI.panel_bg.v[2], UI.panel_bg.v[3]
     local ir, ig, ib = UI.item_bg.v[1], UI.item_bg.v[2], UI.item_bg.v[3]
     local tr, tg, tb = UI.text_col.v[1], UI.text_col.v[2], UI.text_col.v[3]
 
-    style.WindowPadding = imgui.ImVec2(8, 8)
-    style.FramePadding = imgui.ImVec2(6, 5)
-    style.ItemSpacing = imgui.ImVec2(8, 6)
-    style.WindowRounding = 8.0
+    style.WindowPadding = imgui.ImVec2(12, 12)
+    style.FramePadding = imgui.ImVec2(7, 5)
+    style.ItemSpacing = imgui.ImVec2(8, 7)
+    style.WindowRounding = 10.0
     style.ChildWindowRounding = 8.0
-    style.FrameRounding = 6.0
-    style.GrabRounding = 6.0
-    style.ScrollbarRounding = 6.0
-    style.WindowTitleAlign = imgui.ImVec2(0.5, 0.5)
+    style.FrameRounding = 4.0
+    style.GrabRounding = 4.0
+    style.ScrollbarSize = 11.0
+    style.ScrollbarRounding = 8.0
+    style.WindowTitleAlign = imgui.ImVec2(0.0, 0.5)
 
     colors[col.Text] = rgba(tr, tg, tb, 1.0)
-    colors[col.TextDisabled] = rgba(tr * 0.55, tg * 0.55, tb * 0.55, 1.0)
-    colors[col.WindowBg] = rgba(pr, pg, pb, 0.96)
-    colors[col.ChildWindowBg] = rgba(pr * 1.12, pg * 1.12, pb * 1.12, 0.98)
-    colors[col.PopupBg] = rgba(pr * 0.85, pg * 0.85, pb * 0.85, 0.98)
-    colors[col.Border] = rgba(ar, ag, ab, 0.35)
+    colors[col.TextDisabled] = rgba(tr * 0.55, tg * 0.55, tb * 0.62, 1.0)
+    colors[col.WindowBg] = rgba(pr, pg, pb, 0.97)
+    colors[col.ChildWindowBg] = rgba(clamp01(pr + 0.025), clamp01(pg + 0.022), clamp01(pb + 0.032), 0.98)
+    colors[col.PopupBg] = rgba(clamp01(pr + 0.02), clamp01(pg + 0.02), clamp01(pb + 0.03), 0.99)
+    colors[col.Border] = rgba(ar, ag, ab, 0.45 + pulse * 0.25)
     colors[col.FrameBg] = rgba(ir, ig, ib, 0.95)
-    colors[col.FrameBgHovered] = rgba(ir * 1.25 + ar * 0.12, ig * 1.25 + ag * 0.12, ib * 1.25 + ab * 0.12, 1.0)
-    colors[col.FrameBgActive] = rgba(ar * 0.75, ag * 0.75, ab * 0.75, 0.95)
-    colors[col.TitleBg] = rgba(pr * 0.8, pg * 0.8, pb * 0.8, 1.0)
-    colors[col.TitleBgActive] = rgba(ar * 0.65, ag * 0.65, ab * 0.65, 1.0)
-    colors[col.Button] = rgba(ir, ig, ib, 0.95)
-    colors[col.ButtonHovered] = rgba(ar * 0.85, ag * 0.85, ab * 0.85, 0.95)
+    colors[col.FrameBgHovered] = rgba(clamp01(ir + ar * 0.18), clamp01(ig + ag * 0.18), clamp01(ib + ab * 0.18), 1.0)
+    colors[col.FrameBgActive] = rgba(ar * 0.65, ag * 0.55, ab * 0.85, 0.95)
+    colors[col.TitleBg] = rgba(clamp01(pr + 0.02), clamp01(pg + 0.015), clamp01(pb + 0.04), 1.0)
+    colors[col.TitleBgActive] = rgba(clamp01(pr + ar * 0.22), clamp01(pg + ag * 0.18), clamp01(pb + ab * 0.28), 1.0)
+    colors[col.Button] = rgba(clamp01(ir * 0.7 + ar * 0.10), clamp01(ig * 0.7 + ag * 0.08), clamp01(ib * 0.7 + ab * 0.14), 0.95)
+    colors[col.ButtonHovered] = rgba(clamp01(ar * 0.55), clamp01(ag * 0.45), clamp01(ab * 0.75), 0.96)
     colors[col.ButtonActive] = rgba(ar, ag, ab, 1.0)
     colors[col.CheckMark] = rgba(ar, ag, ab, 1.0)
-    colors[col.SliderGrab] = rgba(ar * 0.85, ag * 0.85, ab * 0.85, 0.95)
+    colors[col.SliderGrab] = rgba(ar * 0.80, ag * 0.70, ab * 0.95, 0.95)
     colors[col.SliderGrabActive] = rgba(ar, ag, ab, 1.0)
-    colors[col.Header] = rgba(ar * 0.45, ag * 0.45, ab * 0.45, 0.65)
-    colors[col.HeaderHovered] = rgba(ar * 0.75, ag * 0.75, ab * 0.75, 0.85)
-    colors[col.HeaderActive] = rgba(ar, ag, ab, 0.95)
-    colors[col.ScrollbarBg] = rgba(pr * 0.7, pg * 0.7, pb * 0.7, 0.6)
-    colors[col.ScrollbarGrab] = rgba(ar * 0.7, ag * 0.7, ab * 0.7, 0.85)
-    colors[col.ScrollbarGrabHovered] = rgba(ar * 0.9, ag * 0.9, ab * 0.9, 0.95)
-    colors[col.ScrollbarGrabActive] = rgba(ar, ag, ab, 1.0)
+    colors[col.Header] = rgba(ar * 0.42, ag * 0.34, ab * 0.62, 0.75)
+    colors[col.HeaderHovered] = rgba(ar * 0.68, ag * 0.55, ab * 0.88, 0.90)
+    colors[col.HeaderActive] = rgba(ar, ag, ab, 1.0)
+    colors[col.ScrollbarBg] = rgba(clamp01(pr + 0.02), clamp01(pg + 0.02), clamp01(pb + 0.02), 0.35)
+    colors[col.ScrollbarGrab] = rgba(ar, ag, ab, 0.45)
+    colors[col.ScrollbarGrabHovered] = rgba(ar, ag, ab, 0.70)
+    colors[col.ScrollbarGrabActive] = rgba(ar, ag, ab, 0.95)
 end
 
 function formatDuration(sec)
@@ -1135,6 +1116,17 @@ function getActiveOtherScriptsCount()
     return cnt
 end
 
+local function drawVelocityCard(dl, x, y, w, h, title, accent_rgba)
+    local p1 = imgui.ImVec2(x, y)
+    local p2 = imgui.ImVec2(x + w, y + h)
+    dl:AddRectFilled(p1, p2, imgui.ColorConvertFloat4ToU32(rgba(0.10, 0.09, 0.14, 0.92)), 8.0, 15)
+    dl:AddRect(p1, p2, imgui.ColorConvertFloat4ToU32(accent_rgba or rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 0.45)), 8.0, 15, 1.0)
+    if title and title ~= "" then
+        dl:AddText(imgui.ImVec2(x + 12, y + 7), imgui.ColorConvertFloat4ToU32(rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 1.0)), toRenderText(title))
+        dl:AddLine(imgui.ImVec2(x + 10, y + 26), imgui.ImVec2(x + w - 10, y + 26), imgui.ColorConvertFloat4ToU32(rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 0.35)), 1.0)
+    end
+end
+
 local function drawPointsTableForResource(res, now_ts, list_height)
     if not res then return end
     local query = search_buf.v:lower()
@@ -1186,11 +1178,11 @@ local function drawPointsTableForResource(res, now_ts, list_height)
             imgui.NextColumn()
 
             if item.ready then
-                imgui.TextColored(rgba(0.2, 0.9, 0.3, 1.0), streak > 0 and string.format("ГОТОВО (пусто x%d)", streak) or "ГОТОВО")
+                imgui.TextColored(rgba(0.25, 0.92, 0.45, 1.0), streak > 0 and string.format("ГОТОВО (пусто x%d)", streak) or "ГОТОВО")
             else
                 local m = math.floor(item.rem / 60)
                 local s = item.rem % 60
-                imgui.TextColored(last_c > last_p and rgba(1.0, 0.75, 0.2, 1.0) or rgba(0.75, 0.75, 0.75, 1.0),
+                imgui.TextColored(last_c > last_p and rgba(1.0, 0.75, 0.25, 1.0) or rgba(0.75, 0.75, 0.82, 1.0),
                     string.format("%02d:%02d", m, s))
             end
             imgui.NextColumn()
@@ -1272,13 +1264,14 @@ end
 
 function imgui.OnDrawFrame()
     if not win_state.v then return end
-    applyImguiStyle()
+    vh_anim_clock = vh_anim_clock + 0.016
+    applyVelocityStyle()
 
     local sw, sh = getScreenResolution()
     imgui.SetNextWindowPos(imgui.ImVec2(sw * 0.5, sh * 0.5), imgui.Cond.FirstUseEver, imgui.ImVec2(0.5, 0.5))
     imgui.SetNextWindowSize(imgui.ImVec2(960, 650), imgui.Cond.FirstUseEver)
 
-    if imgui.Begin("Mine Bot", nil, imgui.WindowFlags.NoResize + imgui.WindowFlags.NoCollapse) then
+    if imgui.Begin("Farm Helper", nil, imgui.WindowFlags.NoResize + imgui.WindowFlags.NoCollapse) then
         local pushed = beginCyrFont()
         drawLeftNav()
         imgui.SameLine()
@@ -1296,14 +1289,14 @@ function imgui.OnDrawFrame()
                 end
             end
 
-            imgui.BeginChild("StatsPanel", imgui.ImVec2(0, 62), true)
+            imgui.BeginChild("StatsPanel", imgui.ImVec2(0, 64), true)
             local per_hour = total_farm_seconds > 0 and (total_collected_all_time / (total_farm_seconds / 3600.0)) or 0.0
-            imgui.TextColored(rgba(0.3, 0.85, 1.0, 1.0), "ЗА ВСЁ ВРЕМЯ:")
+            imgui.TextColored(rgba(0.65, 0.52, 1.0, 1.0), "ЗА ВСЁ ВРЕМЯ:")
             imgui.SameLine()
             imgui.Text(string.format("Собрано: %d шт. | Время: %s | Темп: %.1f шт./ч",
                 total_collected_all_time, formatDuration(total_farm_seconds), per_hour))
 
-            imgui.TextColored(rgba(0.4, 0.95, 0.5, 1.0), "СЕССИЯ:")
+            imgui.TextColored(rgba(0.35, 0.92, 0.65, 1.0), "СЕССИЯ:")
             imgui.SameLine()
             local sess_hour = session_farm_seconds > 10 and (session_collected / (session_farm_seconds / 3600.0)) or 0.0
             imgui.Text(string.format("Собрано: %d шт. | Время: %s | Темп: %.1f шт./ч",
@@ -1554,7 +1547,7 @@ function imgui.OnDrawFrame()
             end
 
         elseif current_tab == "UI_COLORS" then
-            imgui.Text(string.format("Версия: v%s | Бинды открытия/закрытия (ESC закрывает меню) и цвета", SCRIPT_VERSION))
+            imgui.Text(string.format("Farm Helper v%s | Стиль VelocityHelper, бинды (ESC закрывает) и цвета", SCRIPT_VERSION))
             imgui.Separator()
 
             imgui.Text("Хоткей меню: " .. FN_getComboLabel(UI.hotkey_combo))
@@ -1581,27 +1574,36 @@ function imgui.OnDrawFrame()
             if ch then saveUIConfig() end
 
             imgui.Spacing()
-            if imgui.Button("Crimson Red", imgui.ImVec2(130, 28)) then
-                setImFloat3(UI.accent, 0.95, 0.22, 0.28)
-                setImFloat3(UI.panel_bg, 0.11, 0.13, 0.17)
-                setImFloat3(UI.item_bg, 0.18, 0.21, 0.26)
-                setImFloat3(UI.text_col, 0.95, 0.96, 0.98)
+            imgui.Text("Пресеты тем VelocityHelper:")
+            if imgui.Button("Velocity Purple", imgui.ImVec2(145, 28)) then
+                setImFloat3(UI.accent, 0.55, 0.40, 0.90)
+                setImFloat3(UI.panel_bg, 0.07, 0.07, 0.09)
+                setImFloat3(UI.item_bg, 0.12, 0.11, 0.17)
+                setImFloat3(UI.text_col, 0.95, 0.95, 0.98)
                 saveUIConfig()
             end
             imgui.SameLine()
-            if imgui.Button("Cyber Cyan", imgui.ImVec2(130, 28)) then
-                setImFloat3(UI.accent, 0.08, 0.78, 0.95)
-                setImFloat3(UI.panel_bg, 0.08, 0.12, 0.16)
-                setImFloat3(UI.item_bg, 0.14, 0.20, 0.26)
-                setImFloat3(UI.text_col, 0.92, 0.98, 1.00)
+            if imgui.Button("Neon Violet", imgui.ImVec2(145, 28)) then
+                setImFloat3(UI.accent, 0.65, 0.35, 0.90)
+                setImFloat3(UI.panel_bg, 0.06, 0.04, 0.12)
+                setImFloat3(UI.item_bg, 0.16, 0.09, 0.28)
+                setImFloat3(UI.text_col, 0.96, 0.94, 1.00)
                 saveUIConfig()
             end
             imgui.SameLine()
-            if imgui.Button("Toxic Green", imgui.ImVec2(130, 28)) then
-                setImFloat3(UI.accent, 0.15, 0.85, 0.45)
-                setImFloat3(UI.panel_bg, 0.09, 0.14, 0.11)
-                setImFloat3(UI.item_bg, 0.15, 0.22, 0.18)
-                setImFloat3(UI.text_col, 0.94, 0.99, 0.96)
+            if imgui.Button("Crimson Fire", imgui.ImVec2(145, 28)) then
+                setImFloat3(UI.accent, 0.90, 0.30, 0.25)
+                setImFloat3(UI.panel_bg, 0.10, 0.04, 0.04)
+                setImFloat3(UI.item_bg, 0.22, 0.08, 0.08)
+                setImFloat3(UI.text_col, 0.98, 0.94, 0.94)
+                saveUIConfig()
+            end
+            imgui.SameLine()
+            if imgui.Button("Golden Sun", imgui.ImVec2(145, 28)) then
+                setImFloat3(UI.accent, 0.90, 0.72, 0.20)
+                setImFloat3(UI.panel_bg, 0.09, 0.07, 0.03)
+                setImFloat3(UI.item_bg, 0.20, 0.15, 0.05)
+                setImFloat3(UI.text_col, 0.99, 0.97, 0.92)
                 saveUIConfig()
             end
 
@@ -2076,6 +2078,13 @@ function main()
 
     while true do
         wait(0)
+        if pending_update_reload then
+            pending_update_reload = false
+            wait(200)
+            thisScript():reload()
+            return
+        end
+
         local now_clock = os.clock()
         local now_unix = os.time()
 
@@ -2099,7 +2108,7 @@ function main()
                 UI.waiting_key = false
                 UI.hotkey_just_toggled = now_clock + 0.25
                 saveUIConfig()
-                chatMsg(string.format("{00FF00}[Mine Bot] {FFFFFF}Hotkey saved: {FFFF00}%s", FN_getComboLabel(UI.hotkey_combo)))
+                chatMsg(string.format("{00FF00}[Farm Helper] {FFFFFF}Hotkey saved: {FFFF00}%s", FN_getComboLabel(UI.hotkey_combo)))
             end
         elseif now_clock >= UI.hotkey_just_toggled and not sampIsChatInputActive() and not sampIsDialogActive() and not isSampfuncsConsoleActive() and not sampIsScoreboardOpen() then
             if isComboPressed(UI.hotkey_combo) then
