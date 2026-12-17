@@ -5,7 +5,7 @@ local encoding = require 'encoding'
 encoding.default = 'CP1251'
 local u8 = encoding.UTF8
 
-local SCRIPT_VERSION = "1.2"
+local SCRIPT_VERSION = "1.3"
 local VERSION_URL = "https://raw.githubusercontent.com/vstretimsyazavtra/farmhelpersir/main/version.json"
 
 local cyr_font = nil
@@ -128,10 +128,10 @@ local UI = {
     waiting_key = false,
     captured_keys = {},
     hotkey_just_toggled = 0,
-    accent = imgui.ImFloat3(0.55, 0.40, 0.90),
-    panel_bg = imgui.ImFloat3(0.07, 0.07, 0.09),
-    item_bg = imgui.ImFloat3(0.12, 0.11, 0.17),
-    text_col = imgui.ImFloat3(0.95, 0.95, 0.98)
+    accent = imgui.ImFloat3(0.58, 0.44, 0.96),
+    panel_bg = imgui.ImFloat3(0.06, 0.06, 0.09),
+    item_bg = imgui.ImFloat3(0.11, 0.10, 0.17),
+    text_col = imgui.ImFloat3(0.95, 0.95, 0.99)
 }
 
 local function setImFloat3(target, r, g, b)
@@ -148,6 +148,10 @@ end
 
 local function rgba(r, g, b, a)
     return imgui.ImVec4(clamp01(r), clamp01(g), clamp01(b), clamp01(a or 1.0))
+end
+
+local function u32(r, g, b, a)
+    return imgui.ColorConvertFloat4ToU32(rgba(r, g, b, a))
 end
 
 local MATCH_PICKUP_CP1251 = u8:decode("подобрали")
@@ -862,16 +866,16 @@ function loadUIConfig()
     for line in f:lines() do
         local k, v = line:match("^%s*([%w_]+)%s*=%s*(.-)%s*$")
         if k == "accent" then
-            local c = parseRGB(v, { 0.55, 0.40, 0.90 })
+            local c = parseRGB(v, { 0.58, 0.44, 0.96 })
             setImFloat3(UI.accent, c[1], c[2], c[3])
         elseif k == "panel_bg" then
-            local c = parseRGB(v, { 0.07, 0.07, 0.09 })
+            local c = parseRGB(v, { 0.06, 0.06, 0.09 })
             setImFloat3(UI.panel_bg, c[1], c[2], c[3])
         elseif k == "item_bg" then
-            local c = parseRGB(v, { 0.12, 0.11, 0.17 })
+            local c = parseRGB(v, { 0.11, 0.10, 0.17 })
             setImFloat3(UI.item_bg, c[1], c[2], c[3])
         elseif k == "text_col" then
-            local c = parseRGB(v, { 0.95, 0.95, 0.98 })
+            local c = parseRGB(v, { 0.95, 0.95, 0.99 })
             setImFloat3(UI.text_col, c[1], c[2], c[3])
         elseif k == "hotkey_combo" then
             local parsed = {}
@@ -898,50 +902,90 @@ local function applyVelocityStyle()
     local colors = style.Colors
     local col = imgui.Col
 
-    local pulse = (math.sin(vh_anim_clock * 2.2) + 1.0) * 0.5
-    local ar = clamp01(UI.accent.v[1] + pulse * 0.08)
-    local ag = clamp01(UI.accent.v[2] + pulse * 0.06)
-    local ab = clamp01(UI.accent.v[3] + pulse * 0.08)
+    local pulse = (math.sin(vh_anim_clock * 2.0) + 1.0) * 0.5
+    local ar = clamp01(UI.accent.v[1] + pulse * 0.07)
+    local ag = clamp01(UI.accent.v[2] + pulse * 0.05)
+    local ab = clamp01(UI.accent.v[3] + pulse * 0.06)
 
     local pr, pg, pb = UI.panel_bg.v[1], UI.panel_bg.v[2], UI.panel_bg.v[3]
     local ir, ig, ib = UI.item_bg.v[1], UI.item_bg.v[2], UI.item_bg.v[3]
     local tr, tg, tb = UI.text_col.v[1], UI.text_col.v[2], UI.text_col.v[3]
 
     style.WindowPadding = imgui.ImVec2(12, 12)
-    style.FramePadding = imgui.ImVec2(7, 5)
-    style.ItemSpacing = imgui.ImVec2(8, 7)
+    style.FramePadding = imgui.ImVec2(8, 5)
+    style.ItemSpacing = imgui.ImVec2(8, 6)
     style.WindowRounding = 10.0
     style.ChildWindowRounding = 8.0
-    style.FrameRounding = 4.0
-    style.GrabRounding = 4.0
-    style.ScrollbarSize = 11.0
+    style.FrameRounding = 5.0
+    style.GrabRounding = 5.0
+    style.ScrollbarSize = 10.0
     style.ScrollbarRounding = 8.0
     style.WindowTitleAlign = imgui.ImVec2(0.0, 0.5)
 
     colors[col.Text] = rgba(tr, tg, tb, 1.0)
-    colors[col.TextDisabled] = rgba(tr * 0.55, tg * 0.55, tb * 0.62, 1.0)
-    colors[col.WindowBg] = rgba(pr, pg, pb, 0.97)
-    colors[col.ChildWindowBg] = rgba(clamp01(pr + 0.025), clamp01(pg + 0.022), clamp01(pb + 0.032), 0.98)
-    colors[col.PopupBg] = rgba(clamp01(pr + 0.02), clamp01(pg + 0.02), clamp01(pb + 0.03), 0.99)
-    colors[col.Border] = rgba(ar, ag, ab, 0.45 + pulse * 0.25)
-    colors[col.FrameBg] = rgba(ir, ig, ib, 0.95)
-    colors[col.FrameBgHovered] = rgba(clamp01(ir + ar * 0.18), clamp01(ig + ag * 0.18), clamp01(ib + ab * 0.18), 1.0)
-    colors[col.FrameBgActive] = rgba(ar * 0.65, ag * 0.55, ab * 0.85, 0.95)
-    colors[col.TitleBg] = rgba(clamp01(pr + 0.02), clamp01(pg + 0.015), clamp01(pb + 0.04), 1.0)
-    colors[col.TitleBgActive] = rgba(clamp01(pr + ar * 0.22), clamp01(pg + ag * 0.18), clamp01(pb + ab * 0.28), 1.0)
-    colors[col.Button] = rgba(clamp01(ir * 0.7 + ar * 0.10), clamp01(ig * 0.7 + ag * 0.08), clamp01(ib * 0.7 + ab * 0.14), 0.95)
-    colors[col.ButtonHovered] = rgba(clamp01(ar * 0.55), clamp01(ag * 0.45), clamp01(ab * 0.75), 0.96)
-    colors[col.ButtonActive] = rgba(ar, ag, ab, 1.0)
+    colors[col.TextDisabled] = rgba(tr * 0.55, tg * 0.55, tb * 0.65, 0.90)
+    colors[col.WindowBg] = rgba(pr, pg, pb, 0.88)
+    colors[col.ChildWindowBg] = rgba(clamp01(pr + 0.03), clamp01(pg + 0.025), clamp01(pb + 0.045), 0.72)
+    colors[col.PopupBg] = rgba(clamp01(pr + 0.03), clamp01(pg + 0.025), clamp01(pb + 0.045), 0.95)
+    colors[col.Border] = rgba(ar, ag, ab, 0.34 + pulse * 0.16)
+    colors[col.FrameBg] = rgba(ir, ig, ib, 0.78)
+    colors[col.FrameBgHovered] = rgba(clamp01(ir + ar * 0.16), clamp01(ig + ag * 0.14), clamp01(ib + ab * 0.22), 0.92)
+    colors[col.FrameBgActive] = rgba(ar * 0.55, ag * 0.45, ab * 0.80, 0.95)
+    colors[col.TitleBg] = rgba(clamp01(pr + 0.02), clamp01(pg + 0.015), clamp01(pb + 0.04), 0.92)
+    colors[col.TitleBgActive] = rgba(clamp01(pr + ar * 0.24), clamp01(pg + ag * 0.18), clamp01(pb + ab * 0.36), 0.95)
+    colors[col.Button] = rgba(clamp01(ir + ar * 0.10), clamp01(ig + ag * 0.08), clamp01(ib + ab * 0.16), 0.78)
+    colors[col.ButtonHovered] = rgba(clamp01(ar * 0.45), clamp01(ag * 0.36), clamp01(ab * 0.72), 0.92)
+    colors[col.ButtonActive] = rgba(ar * 0.75, ag * 0.62, ab * 0.98, 0.98)
     colors[col.CheckMark] = rgba(ar, ag, ab, 1.0)
-    colors[col.SliderGrab] = rgba(ar * 0.80, ag * 0.70, ab * 0.95, 0.95)
+    colors[col.SliderGrab] = rgba(ar * 0.72, ag * 0.60, ab * 0.95, 0.92)
     colors[col.SliderGrabActive] = rgba(ar, ag, ab, 1.0)
-    colors[col.Header] = rgba(ar * 0.42, ag * 0.34, ab * 0.62, 0.75)
-    colors[col.HeaderHovered] = rgba(ar * 0.68, ag * 0.55, ab * 0.88, 0.90)
-    colors[col.HeaderActive] = rgba(ar, ag, ab, 1.0)
-    colors[col.ScrollbarBg] = rgba(clamp01(pr + 0.02), clamp01(pg + 0.02), clamp01(pb + 0.02), 0.35)
-    colors[col.ScrollbarGrab] = rgba(ar, ag, ab, 0.45)
-    colors[col.ScrollbarGrabHovered] = rgba(ar, ag, ab, 0.70)
-    colors[col.ScrollbarGrabActive] = rgba(ar, ag, ab, 0.95)
+    colors[col.Header] = rgba(ar * 0.35, ag * 0.28, ab * 0.58, 0.68)
+    colors[col.HeaderHovered] = rgba(ar * 0.55, ag * 0.44, ab * 0.78, 0.85)
+    colors[col.HeaderActive] = rgba(ar * 0.75, ag * 0.62, ab * 0.96, 0.95)
+    colors[col.ScrollbarBg] = rgba(clamp01(pr + 0.02), clamp01(pg + 0.02), clamp01(pb + 0.03), 0.25)
+    colors[col.ScrollbarGrab] = rgba(ar, ag, ab, 0.38)
+    colors[col.ScrollbarGrabHovered] = rgba(ar, ag, ab, 0.62)
+    colors[col.ScrollbarGrabActive] = rgba(ar, ag, ab, 0.88)
+end
+
+local function drawInputPlaceholder(buf, hint)
+    if buf.v == "" and not imgui.IsItemActive() and hint and hint ~= "" then
+        local rmin = imgui.GetItemRectMin()
+        local rmax = imgui.GetItemRectMax()
+        local pad = imgui.GetStyle().FramePadding
+        local pos = imgui.ImVec2(rmin.x + pad.x, rmin.y + pad.y)
+        local dl = imgui.GetWindowDrawList()
+        dl:PushClipRect(pos, imgui.ImVec2(math.max(pos.x, rmax.x - pad.x), rmax.y), true)
+        dl:AddText(pos, u32(UI.text_col.v[1] * 0.5, UI.text_col.v[2] * 0.5, UI.text_col.v[3] * 0.6, 0.75), toRenderText(hint))
+        dl:PopClipRect()
+    end
+end
+
+local function drawNavPillButton(label, id_suffix, w, h, selected)
+    local pos = imgui.GetCursorScreenPos()
+    local dl = imgui.GetWindowDrawList()
+    if selected then
+        dl:AddRectFilled(
+            imgui.ImVec2(pos.x, pos.y),
+            imgui.ImVec2(pos.x + w, pos.y + h),
+            u32(UI.accent.v[1] * 0.36, UI.accent.v[2] * 0.28, UI.accent.v[3] * 0.62, 0.55),
+            6.0, 15
+        )
+        dl:AddRectFilled(
+            imgui.ImVec2(pos.x, pos.y + 5),
+            imgui.ImVec2(pos.x + 3, pos.y + h - 5),
+            u32(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 1.0),
+            2.0, 15
+        )
+        imgui.PushStyleColor(imgui.Col.Button, rgba(UI.accent.v[1] * 0.38, UI.accent.v[2] * 0.30, UI.accent.v[3] * 0.65, 0.65))
+        imgui.PushStyleColor(imgui.Col.ButtonHovered, rgba(UI.accent.v[1] * 0.52, UI.accent.v[2] * 0.42, UI.accent.v[3] * 0.82, 0.85))
+    else
+        imgui.PushStyleColor(imgui.Col.Button, rgba(0.11, 0.10, 0.16, 0.45))
+        imgui.PushStyleColor(imgui.Col.ButtonHovered, rgba(UI.accent.v[1] * 0.25, UI.accent.v[2] * 0.20, UI.accent.v[3] * 0.42, 0.65))
+    end
+    local clicked = imgui.Button(label .. "##" .. id_suffix, imgui.ImVec2(w, h))
+    imgui.PopStyleColor(2)
+    return clicked
 end
 
 function formatDuration(sec)
@@ -1127,17 +1171,6 @@ function getActiveOtherScriptsCount()
     return cnt
 end
 
-local function drawVelocityCard(dl, x, y, w, h, title, accent_rgba)
-    local p1 = imgui.ImVec2(x, y)
-    local p2 = imgui.ImVec2(x + w, y + h)
-    dl:AddRectFilled(p1, p2, imgui.ColorConvertFloat4ToU32(rgba(0.10, 0.09, 0.14, 0.92)), 8.0, 15)
-    dl:AddRect(p1, p2, imgui.ColorConvertFloat4ToU32(accent_rgba or rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 0.45)), 8.0, 15, 1.0)
-    if title and title ~= "" then
-        dl:AddText(imgui.ImVec2(x + 12, y + 7), imgui.ColorConvertFloat4ToU32(rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 1.0)), toRenderText(title))
-        dl:AddLine(imgui.ImVec2(x + 10, y + 26), imgui.ImVec2(x + w - 10, y + 26), imgui.ColorConvertFloat4ToU32(rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 0.35)), 1.0)
-    end
-end
-
 local function drawPointsTableForResource(res, now_ts, list_height)
     if not res then return end
     local query = search_buf.v:lower()
@@ -1159,15 +1192,15 @@ local function drawPointsTableForResource(res, now_ts, list_height)
     imgui.Columns(5, "ResCols_" .. res.id, true)
     imgui.SetColumnWidth(0, 42)
     imgui.SetColumnWidth(1, 175)
-    imgui.SetColumnWidth(2, 155)
+    imgui.SetColumnWidth(2, 150)
     imgui.SetColumnWidth(3, 235)
-    imgui.SetColumnWidth(4, 105)
+    imgui.SetColumnWidth(4, 110)
 
-    imgui.Text("№"); imgui.NextColumn()
-    imgui.Text("Координаты"); imgui.NextColumn()
-    imgui.Text("Ласт подбор"); imgui.NextColumn()
-    imgui.Text("Статус / КД"); imgui.NextColumn()
-    imgui.Text("Действие"); imgui.NextColumn()
+    imgui.TextColored(rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 1.0), "№"); imgui.NextColumn()
+    imgui.TextColored(rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 1.0), "Координаты"); imgui.NextColumn()
+    imgui.TextColored(rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 1.0), "Ласт подбор"); imgui.NextColumn()
+    imgui.TextColored(rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 1.0), "Статус / КД"); imgui.NextColumn()
+    imgui.TextColored(rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 1.0), "Действие"); imgui.NextColumn()
     imgui.Separator()
 
     local clipper = imgui.ImGuiListClipper(#display_rows)
@@ -1189,11 +1222,11 @@ local function drawPointsTableForResource(res, now_ts, list_height)
             imgui.NextColumn()
 
             if item.ready then
-                imgui.TextColored(rgba(0.25, 0.92, 0.45, 1.0), streak > 0 and string.format("ГОТОВО (пусто x%d)", streak) or "ГОТОВО")
+                imgui.TextColored(rgba(0.28, 0.94, 0.48, 1.0), streak > 0 and string.format("ГОТОВО (пусто x%d)", streak) or "ГОТОВО")
             else
                 local m = math.floor(item.rem / 60)
                 local s = item.rem % 60
-                imgui.TextColored(last_c > last_p and rgba(1.0, 0.75, 0.25, 1.0) or rgba(0.75, 0.75, 0.82, 1.0),
+                imgui.TextColored(last_c > last_p and rgba(1.0, 0.76, 0.25, 1.0) or rgba(0.75, 0.76, 0.85, 1.0),
                     string.format("%02d:%02d", m, s))
             end
             imgui.NextColumn()
@@ -1218,57 +1251,51 @@ local function drawPointsTableForResource(res, now_ts, list_height)
 end
 
 local function drawLeftNav()
-    imgui.BeginChild("##LeftNav", imgui.ImVec2(195, 585), true)
+    local nav_pos = imgui.GetCursorScreenPos()
+    local dl = imgui.GetWindowDrawList()
+    imgui.BeginChild("##LeftNav", imgui.ImVec2(202, 588), true)
+
+    imgui.TextColored(rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 1.0), "FARM HELPER")
+    imgui.TextDisabled(string.format("v%s  |  %s", SCRIPT_VERSION, tostring(mode)))
+    imgui.Separator()
 
     local base_tabs = {
-        { id = "MAIN", label = "Основное" },
+        { id = "MAIN", label = "Главная" },
         { id = "RES_MANAGE", label = "Менеджер ресов" },
-        { id = "UI_COLORS", label = "Цвета и бинды" }
+        { id = "UI_COLORS", label = "Темы и бинды" }
     }
 
     for _, item in ipairs(base_tabs) do
-        local is_sel = (current_tab == item.id)
-        if is_sel then
-            imgui.PushStyleColor(imgui.Col.Button, rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 1.0))
-        end
-        if imgui.Button(item.label, imgui.ImVec2(177, 36)) then
+        if drawNavPillButton(item.label, "nav_" .. item.id, 182, 34, current_tab == item.id) then
             current_tab = item.id
-        end
-        if is_sel then
-            imgui.PopStyleColor(1)
         end
     end
 
+    imgui.Spacing()
+    imgui.TextDisabled("РЕСУРСЫ")
     imgui.Separator()
-    imgui.TextDisabled("Ресурсы:")
+
     for _, mid in ipairs(res_order) do
         local r = resources[mid]
         if r then
             local tid = "RES_" .. tostring(mid)
-            local is_sel = (current_tab == tid)
-            if is_sel then
-                imgui.PushStyleColor(imgui.Col.Button, rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 1.0))
-            end
             local marker = (mid == active_res_id) and "* " or ""
             local btn_txt = string.format("%s%s [%d]", marker, r.name, #r.coords)
-            if imgui.Button(btn_txt .. "##navres" .. mid, imgui.ImVec2(177, 32)) then
+            if drawNavPillButton(btn_txt, "navres_" .. mid, 182, 30, current_tab == tid) then
                 current_tab = tid
                 active_res_id = mid
                 edit_res_id = nil
                 syncResourceUIControls(r)
                 saveUIConfig()
             end
-            if is_sel then
-                imgui.PopStyleColor(1)
-            end
         end
     end
 
+    imgui.SetCursorPosY(522)
     imgui.Separator()
     local act = getActiveRes()
-    imgui.Text("Режим: " .. tostring(mode))
-    imgui.Text("Активный рес: " .. (act and act.name or "-"))
-    imgui.Text("Ресурсов: " .. tostring(#res_order))
+    imgui.TextDisabled("Актив: " .. (act and act.name or "-"))
+    imgui.TextDisabled("Профилей: " .. tostring(#res_order))
 
     imgui.EndChild()
 end
@@ -1280,14 +1307,14 @@ function imgui.OnDrawFrame()
 
     local sw, sh = getScreenResolution()
     imgui.SetNextWindowPos(imgui.ImVec2(sw * 0.5, sh * 0.5), imgui.Cond.FirstUseEver, imgui.ImVec2(0.5, 0.5))
-    imgui.SetNextWindowSize(imgui.ImVec2(960, 650), imgui.Cond.FirstUseEver)
+    imgui.SetNextWindowSize(imgui.ImVec2(972, 654), imgui.Cond.FirstUseEver)
 
     if imgui.Begin("Farm Helper", nil, imgui.WindowFlags.NoResize + imgui.WindowFlags.NoCollapse) then
         local pushed = beginCyrFont()
         drawLeftNav()
         imgui.SameLine()
 
-        imgui.BeginChild("##RightPanel", imgui.ImVec2(737, 585), true)
+        imgui.BeginChild("##RightPanel", imgui.ImVec2(734, 588), true)
         local now_ts = os.time()
         local act = getActiveRes()
 
@@ -1300,19 +1327,19 @@ function imgui.OnDrawFrame()
                 end
             end
 
-            imgui.BeginChild("StatsPanel", imgui.ImVec2(0, 64), true)
+            imgui.BeginChild("StatsCard", imgui.ImVec2(0, 74), true)
             local per_hour = total_farm_seconds > 0 and (total_collected_all_time / (total_farm_seconds / 3600.0)) or 0.0
-            imgui.TextColored(rgba(0.65, 0.52, 1.0, 1.0), "ЗА ВСЁ ВРЕМЯ:")
+            imgui.TextColored(rgba(0.68, 0.54, 1.0, 1.0), "СТАТИСТИКА ЗА ВСЁ ВРЕМЯ")
             imgui.SameLine()
-            imgui.Text(string.format("Собрано: %d шт. | Время: %s | Темп: %.1f шт./ч",
+            imgui.Text(string.format("| %d шт. | %s | %.1f шт./ч",
                 total_collected_all_time, formatDuration(total_farm_seconds), per_hour))
 
-            imgui.TextColored(rgba(0.35, 0.92, 0.65, 1.0), "СЕССИЯ:")
+            imgui.TextColored(rgba(0.32, 0.94, 0.62, 1.0), "ТЕКУЩАЯ СЕССИЯ")
             imgui.SameLine()
             local sess_hour = session_farm_seconds > 10 and (session_collected / (session_farm_seconds / 3600.0)) or 0.0
-            imgui.Text(string.format("Собрано: %d шт. | Время: %s | Темп: %.1f шт./ч",
+            imgui.Text(string.format("| %d шт. | %s | %.1f шт./ч",
                 session_collected, formatDuration(session_farm_seconds), sess_hour))
-            imgui.SameLine(600)
+            imgui.SameLine(595)
             if imgui.SmallButton("Сброс статы") then
                 total_collected_all_time = 0
                 total_farm_seconds = 0
@@ -1322,13 +1349,14 @@ function imgui.OnDrawFrame()
             end
             imgui.EndChild()
 
-            imgui.Text("Ресурс:")
+            imgui.BeginChild("ControlCard", imgui.ImVec2(0, 186), true)
+            imgui.TextColored(rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 1.0), "УПРАВЛЕНИЕ И РЕСУРС")
             for _, mid in ipairs(res_order) do
                 local r = resources[mid]
                 if r then
                     imgui.SameLine()
                     local sel = (mid == active_res_id)
-                    if sel then imgui.PushStyleColor(imgui.Col.Button, rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 1.0)) end
+                    if sel then imgui.PushStyleColor(imgui.Col.Button, rgba(UI.accent.v[1] * 0.65, UI.accent.v[2] * 0.52, UI.accent.v[3] * 0.92, 0.92)) end
                     if imgui.SmallButton(r.name .. "##pickmain_" .. mid) then
                         active_res_id = mid
                         farm_index = 1
@@ -1343,26 +1371,26 @@ function imgui.OnDrawFrame()
                 and string.format("~%dм %02dс (%d зам.)", math.floor(estimated_respawn_sec / 60), estimated_respawn_sec % 60, #respawn_samples)
                 or string.format("калибровка (%d/3)", #respawn_samples)
 
-            imgui.Text(string.format("[%s ID:%d] Точек: %d | Готово: %d | КД: %dм/%dм | Респавн: %s",
+            imgui.TextDisabled(string.format("[%s  ID:%d]  Точек: %d  |  Готово: %d  |  КД: %dм/%dм  |  Респавн: %s",
                 act and act.name or "-", act and act.id or 0, act and #act.coords or 0, ready_count,
                 math.floor((act and act.pickup_cd or PICKUP_COOLDOWN) / 60),
                 math.floor((act and act.empty_cd or EMPTY_RECHECK_COOLDOWN) / 60),
                 resp_info))
 
-            if imgui.Button(wh_enabled and "WH: ВКЛ" or "WH: ВЫКЛ", imgui.ImVec2(80, 26)) then
+            if imgui.Button(wh_enabled and "WH: ВКЛ" or "WH: ВЫКЛ", imgui.ImVec2(84, 26)) then
                 wh_enabled = not wh_enabled
                 saveTimersToFile()
             end
             imgui.SameLine()
-            if imgui.Button(id_render_enabled and "ID рендер: ВКЛ" or "ID рендер: ВЫКЛ", imgui.ImVec2(115, 26)) then
+            if imgui.Button(id_render_enabled and "ID: ВКЛ" or "ID: ВЫКЛ", imgui.ImVec2(84, 26)) then
                 id_render_enabled = not id_render_enabled
             end
             imgui.SameLine()
-            if imgui.Button(mode == "SCAN" and "Стоп SCAN" or "Старт SCAN", imgui.ImVec2(95, 26)) then
+            if imgui.Button(mode == "SCAN" and "Стоп SCAN" or "Старт SCAN", imgui.ImVec2(102, 26)) then
                 setMode(mode == "SCAN" and "OFF" or "SCAN")
             end
             imgui.SameLine()
-            if imgui.Button(mode == "FARM" and "Стоп FARM" or "Старт FARM", imgui.ImVec2(95, 26)) then
+            if imgui.Button(mode == "FARM" and "Стоп FARM" or "Старт FARM", imgui.ImVec2(102, 26)) then
                 if mode == "FARM" then
                     setMode("OFF")
                 elseif act and #act.coords > 0 then
@@ -1373,12 +1401,12 @@ function imgui.OnDrawFrame()
 
             local scripts_off = (#unloaded_scripts > 0)
             if scripts_off then
-                if imgui.Button(string.format("Вернуть (%d)", #unloaded_scripts), imgui.ImVec2(105, 26)) then
+                if imgui.Button(string.format("Вернуть (%d)", #unloaded_scripts), imgui.ImVec2(118, 26)) then
                     reloadOtherScripts()
                 end
             else
                 local active_cnt = getActiveOtherScriptsCount()
-                if imgui.Button(string.format("Выгрузить (%d)", active_cnt), imgui.ImVec2(115, 26)) then
+                if imgui.Button(string.format("Выгрузить (%d)", active_cnt), imgui.ImVec2(126, 26)) then
                     unloadOtherScripts()
                 end
             end
@@ -1402,8 +1430,8 @@ function imgui.OnDrawFrame()
             imgui.SameLine()
             if imgui.Checkbox("Чат", respawn_chat_notify) then saveTimersToFile() end
 
-            imgui.PushItemWidth(140)
-            if imgui.SliderInt("КД сбора (мин)", pickup_cd_slider, 1, 60) and act then
+            imgui.PushItemWidth(135)
+            if imgui.SliderInt("КД сбора (м)##sl_pcd", pickup_cd_slider, 1, 60) and act then
                 auto_cd_enabled.v = false
                 act.pickup_cd = pickup_cd_slider.v * 60
                 PICKUP_COOLDOWN = act.pickup_cd
@@ -1412,8 +1440,8 @@ function imgui.OnDrawFrame()
             end
             imgui.PopItemWidth()
             imgui.SameLine()
-            imgui.PushItemWidth(140)
-            if imgui.SliderInt("КД пусто (мин)", empty_cd_slider, 0, 30) and act then
+            imgui.PushItemWidth(135)
+            if imgui.SliderInt("КД пусто (м)##sl_ecd", empty_cd_slider, 0, 30) and act then
                 auto_cd_enabled.v = false
                 act.empty_cd = empty_cd_slider.v * 60
                 EMPTY_RECHECK_COOLDOWN = act.empty_cd
@@ -1422,17 +1450,18 @@ function imgui.OnDrawFrame()
             end
             imgui.PopItemWidth()
             imgui.SameLine()
-            imgui.PushItemWidth(110)
-            if imgui.SliderFloat("Прогруз (с)", farm_delay, 0.35, 1.20, "%.2f") then
+            imgui.PushItemWidth(115)
+            if imgui.SliderFloat("Прогруз (с)##sl_dly", farm_delay, 0.35, 1.20, "%.2f") then
                 dirty_timers = true
             end
             imgui.PopItemWidth()
 
-            imgui.PushItemWidth(190)
-            imgui.InputText("Поиск (X / Y)", search_buf)
+            imgui.PushItemWidth(185)
+            imgui.InputText("##search_pts", search_buf)
+            drawInputPlaceholder(search_buf, "Поиск по X / Y...")
             imgui.PopItemWidth()
             imgui.SameLine()
-            if imgui.Button("Сброс калибровки", imgui.ImVec2(145, 24)) then
+            if imgui.Button("Сброс калибровки", imgui.ImVec2(148, 24)) then
                 respawn_samples = {}
                 estimated_respawn_sec = 0
                 auto_cd_enabled.v = true
@@ -1442,7 +1471,7 @@ function imgui.OnDrawFrame()
                 saveTimersToFile()
             end
             imgui.SameLine()
-            if imgui.Button("Сброс КД реса", imgui.ImVec2(145, 24)) and act then
+            if imgui.Button("Сброс КД реса", imgui.ImVec2(142, 24)) and act then
                 act.pickup_times = {}
                 act.check_times = {}
                 act.empty_streaks = {}
@@ -1450,31 +1479,36 @@ function imgui.OnDrawFrame()
                 farm_index = 1
                 saveTimersToFile()
             end
+            imgui.EndChild()
 
-            imgui.Separator()
             drawPointsTableForResource(act, now_ts, 0)
 
         elseif current_tab == "RES_MANAGE" then
-            imgui.Text("Добавление ресурсов по ID модели и создание отдельных вкладок")
+            imgui.BeginChild("ResCreateCard", imgui.ImVec2(0, 142), true)
+            imgui.TextColored(rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 1.0), "НОВЫЙ РЕСУРС И ЗАХВАТ ОБЪЕКТА")
             imgui.Separator()
 
-            imgui.PushItemWidth(110)
-            imgui.InputText("ID модели##resid", res_id_buf)
+            imgui.PushItemWidth(115)
+            imgui.InputText("##resid", res_id_buf)
+            drawInputPlaceholder(res_id_buf, "ID модели")
             imgui.PopItemWidth()
             imgui.SameLine()
-            imgui.PushItemWidth(165)
-            imgui.InputText("Название##resname", res_name_buf)
+            imgui.PushItemWidth(185)
+            imgui.InputText("##resname", res_name_buf)
+            drawInputPlaceholder(res_name_buf, "Название ресурса")
             imgui.PopItemWidth()
             imgui.SameLine()
-            imgui.PushItemWidth(70)
-            imgui.InputText("КД сб(м)##pcd", res_pcd_buf)
+            imgui.PushItemWidth(92)
+            imgui.InputText("##pcd", res_pcd_buf)
+            drawInputPlaceholder(res_pcd_buf, "КД сб (м)")
             imgui.PopItemWidth()
             imgui.SameLine()
-            imgui.PushItemWidth(70)
-            imgui.InputText("КД пуст(м)##ecd", res_ecd_buf)
+            imgui.PushItemWidth(92)
+            imgui.InputText("##ecd", res_ecd_buf)
+            drawInputPlaceholder(res_ecd_buf, "КД пуст (м)")
             imgui.PopItemWidth()
 
-            if imgui.Button("Создать / Открыть вкладку ресурса", imgui.ImVec2(250, 28)) then
+            if imgui.Button("Создать вкладку ресурса", imgui.ImVec2(205, 28)) then
                 local mid = tonumber(res_id_buf.v)
                 if mid and mid > 0 then
                     local pcd = tonumber(res_pcd_buf.v) and (tonumber(res_pcd_buf.v) * 60) or PICKUP_COOLDOWN
@@ -1491,12 +1525,7 @@ function imgui.OnDrawFrame()
                 end
             end
             imgui.SameLine()
-            if imgui.Button(id_render_enabled and "Выключить рендер ID" or "Включить рендер ID всех предметов", imgui.ImVec2(265, 28)) then
-                id_render_enabled = not id_render_enabled
-            end
-
-            imgui.Spacing()
-            if imgui.Button("Захватить ближайший объект (ID + коорд.)", imgui.ImVec2(320, 28)) then
+            if imgui.Button("Захватить ближайший объект", imgui.ImVec2(235, 28)) then
                 local px, py, pz = getCharCoordinates(PLAYER_PED)
                 local all_objs = getAllObjects()
                 local best_obj, best_d = nil, 8.0
@@ -1525,15 +1554,20 @@ function imgui.OnDrawFrame()
                     end
                 end
             end
+            imgui.SameLine()
+            if imgui.Button(id_render_enabled and "Рендер ID: ВКЛ" or "Рендер ID: ВЫКЛ", imgui.ImVec2(145, 28)) then
+                id_render_enabled = not id_render_enabled
+            end
+            imgui.EndChild()
 
-            imgui.Spacing()
-            imgui.Text("Все зарегистрированные ресурсы (" .. #res_order .. "):")
+            imgui.BeginChild("ResListCard", imgui.ImVec2(0, 0), true)
+            imgui.TextColored(rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 1.0), "ЗАРЕГИСТРИРОВАННЫЕ РЕСУРСЫ (" .. #res_order .. ")")
             imgui.Separator()
 
             for idx, mid in ipairs(res_order) do
                 local r = resources[mid]
                 if r then
-                    imgui.Text(string.format("#%d | %s (ID: %d) | Точек: %d", idx, r.name, r.id, #r.coords))
+                    imgui.Text(string.format("#%d  |  %s  (ID: %d)  |  Точек: %d", idx, r.name, r.id, #r.coords))
                     imgui.SameLine()
                     if imgui.SmallButton("Вкладка##openres" .. mid) then
                         current_tab = "RES_" .. tostring(mid)
@@ -1543,7 +1577,7 @@ function imgui.OnDrawFrame()
                         saveUIConfig()
                     end
                     imgui.SameLine()
-                    if imgui.SmallButton("В Основное##mainres" .. mid) then
+                    if imgui.SmallButton("На главную##mainres" .. mid) then
                         active_res_id = mid
                         current_tab = "MAIN"
                         syncResourceUIControls(r)
@@ -1556,67 +1590,73 @@ function imgui.OnDrawFrame()
                     end
                 end
             end
+            imgui.EndChild()
 
         elseif current_tab == "UI_COLORS" then
-            imgui.Text(string.format("Farm Helper v%s | Стиль VelocityHelper, бинды (ESC закрывает) и цвета", SCRIPT_VERSION))
+            imgui.BeginChild("BindUpdateCard", imgui.ImVec2(0, 118), true)
+            imgui.TextColored(rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 1.0), string.format("FARM HELPER v%s  |  БИНАРНЫЙ КОНТРОЛЬ И ОБНОВЛЕНИЯ", SCRIPT_VERSION))
             imgui.Separator()
 
             imgui.Text("Хоткей меню: " .. FN_getComboLabel(UI.hotkey_combo))
             imgui.SameLine()
-            if imgui.Button(UI.waiting_key and "Зажми клавиши и отпусти..." or "Задать хоткей", imgui.ImVec2(220, 28)) then
+            if imgui.Button(UI.waiting_key and "Нажми клавиши..." or "Задать хоткей", imgui.ImVec2(180, 26)) then
                 UI.waiting_key = not UI.waiting_key
                 UI.captured_keys = {}
             end
             imgui.SameLine()
-            if imgui.Button("Проверить обнову", imgui.ImVec2(145, 28)) then
+            if imgui.Button("Проверить обнову", imgui.ImVec2(150, 26)) then
                 checkGithubUpdate(false)
             end
-            imgui.TextDisabled("Открывает и закрывает меню. Нажатие ESC также закрывает меню.")
+            imgui.TextDisabled("Открытие/закрытие по хоткею или клавише ESC.")
+            imgui.EndChild()
 
-            imgui.Spacing()
-            imgui.PushItemWidth(260)
+            imgui.BeginChild("ThemeCard", imgui.ImVec2(0, 0), true)
+            imgui.TextColored(rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 1.0), "ЦВЕТА И ПРЕСЕТЫ В СТИЛЕ VELOCITYHELPER")
+            imgui.Separator()
+
+            imgui.PushItemWidth(250)
             local ch = false
-            if imgui.ColorEdit3("Акцентный цвет", UI.accent) then ch = true end
-            if imgui.ColorEdit3("Фон окна/панелей", UI.panel_bg) then ch = true end
-            if imgui.ColorEdit3("Фон кнопок/полей", UI.item_bg) then ch = true end
-            if imgui.ColorEdit3("Цвет текста", UI.text_col) then ch = true end
+            if imgui.ColorEdit3("Акцент", UI.accent) then ch = true end
+            if imgui.ColorEdit3("Фон меню", UI.panel_bg) then ch = true end
+            if imgui.ColorEdit3("Фон элементов", UI.item_bg) then ch = true end
+            if imgui.ColorEdit3("Текст", UI.text_col) then ch = true end
             imgui.PopItemWidth()
 
             if ch then saveUIConfig() end
 
             imgui.Spacing()
-            imgui.Text("Пресеты тем VelocityHelper:")
-            if imgui.Button("Velocity Purple", imgui.ImVec2(145, 28)) then
-                setImFloat3(UI.accent, 0.55, 0.40, 0.90)
-                setImFloat3(UI.panel_bg, 0.07, 0.07, 0.09)
-                setImFloat3(UI.item_bg, 0.12, 0.11, 0.17)
-                setImFloat3(UI.text_col, 0.95, 0.95, 0.98)
+            if imgui.Button("Velocity Violet", imgui.ImVec2(155, 28)) then
+                setImFloat3(UI.accent, 0.58, 0.44, 0.96)
+                setImFloat3(UI.panel_bg, 0.06, 0.06, 0.09)
+                setImFloat3(UI.item_bg, 0.11, 0.10, 0.17)
+                setImFloat3(UI.text_col, 0.95, 0.95, 0.99)
                 saveUIConfig()
             end
             imgui.SameLine()
-            if imgui.Button("Neon Violet", imgui.ImVec2(145, 28)) then
-                setImFloat3(UI.accent, 0.65, 0.35, 0.90)
-                setImFloat3(UI.panel_bg, 0.06, 0.04, 0.12)
-                setImFloat3(UI.item_bg, 0.16, 0.09, 0.28)
+            if imgui.Button("Neon Pulse", imgui.ImVec2(155, 28)) then
+                setImFloat3(UI.accent, 0.68, 0.34, 0.94)
+                setImFloat3(UI.panel_bg, 0.05, 0.04, 0.11)
+                setImFloat3(UI.item_bg, 0.15, 0.08, 0.26)
                 setImFloat3(UI.text_col, 0.96, 0.94, 1.00)
                 saveUIConfig()
             end
             imgui.SameLine()
-            if imgui.Button("Crimson Fire", imgui.ImVec2(145, 28)) then
-                setImFloat3(UI.accent, 0.90, 0.30, 0.25)
-                setImFloat3(UI.panel_bg, 0.10, 0.04, 0.04)
-                setImFloat3(UI.item_bg, 0.22, 0.08, 0.08)
-                setImFloat3(UI.text_col, 0.98, 0.94, 0.94)
+            if imgui.Button("Crimson Glow", imgui.ImVec2(155, 28)) then
+                setImFloat3(UI.accent, 0.92, 0.28, 0.28)
+                setImFloat3(UI.panel_bg, 0.08, 0.04, 0.05)
+                setImFloat3(UI.item_bg, 0.18, 0.07, 0.09)
+                setImFloat3(UI.text_col, 0.98, 0.94, 0.95)
                 saveUIConfig()
             end
             imgui.SameLine()
-            if imgui.Button("Golden Sun", imgui.ImVec2(145, 28)) then
-                setImFloat3(UI.accent, 0.90, 0.72, 0.20)
-                setImFloat3(UI.panel_bg, 0.09, 0.07, 0.03)
-                setImFloat3(UI.item_bg, 0.20, 0.15, 0.05)
+            if imgui.Button("Amber Gold", imgui.ImVec2(155, 28)) then
+                setImFloat3(UI.accent, 0.92, 0.72, 0.22)
+                setImFloat3(UI.panel_bg, 0.08, 0.06, 0.03)
+                setImFloat3(UI.item_bg, 0.18, 0.14, 0.05)
                 setImFloat3(UI.text_col, 0.99, 0.97, 0.92)
                 saveUIConfig()
             end
+            imgui.EndChild()
 
         elseif current_tab:match("^RES_(%d+)$") then
             local mid = tonumber(current_tab:match("^RES_(%d+)$"))
@@ -1628,22 +1668,26 @@ function imgui.OnDrawFrame()
                     if ok_r then ready_c = ready_c + 1 end
                 end
 
-                imgui.Text(string.format("%s | ID: %d | Точек: %d | Готово: %d", r.name, r.id, #r.coords, ready_c))
+                imgui.BeginChild("ResHeaderCard", imgui.ImVec2(0, 132), true)
+                imgui.TextColored(rgba(UI.accent.v[1], UI.accent.v[2], UI.accent.v[3], 1.0),
+                    string.format("%s  |  ID: %d  |  Точек: %d  |  Готово: %d", r.name, r.id, #r.coords, ready_c))
                 imgui.TextDisabled("Файл: " .. tostring(r.file))
 
                 if edit_res_id ~= mid then
-                    if imgui.SmallButton("Ред. название / ID##startedit_" .. mid) then
+                    if imgui.SmallButton("Ред. имя / ID##startedit_" .. mid) then
                         edit_res_id = mid
                         edit_name_buf.v = r.name
                         edit_id_buf.v = tostring(r.id)
                     end
                 else
                     imgui.PushItemWidth(160)
-                    imgui.InputText("Имя##editname_" .. mid, edit_name_buf)
+                    imgui.InputText("##editname_" .. mid, edit_name_buf)
+                    drawInputPlaceholder(edit_name_buf, "Имя ресурса")
                     imgui.PopItemWidth()
                     imgui.SameLine()
                     imgui.PushItemWidth(90)
-                    imgui.InputText("ID##editid_" .. mid, edit_id_buf)
+                    imgui.InputText("##editid_" .. mid, edit_id_buf)
+                    drawInputPlaceholder(edit_id_buf, "ID")
                     imgui.PopItemWidth()
                     imgui.SameLine()
                     if imgui.SmallButton("Сохранить##saveedit_" .. mid) then
@@ -1672,14 +1716,14 @@ function imgui.OnDrawFrame()
                     saveExtraResourcesIndex()
                 end
 
-                if imgui.Button("Сделать активным в Основном##setact_" .. mid, imgui.ImVec2(210, 28)) then
+                if imgui.Button("Сделать активным##setact_" .. mid, imgui.ImVec2(175, 26)) then
                     active_res_id = mid
                     farm_index = 1
                     syncResourceUIControls(r)
                     saveUIConfig()
                 end
                 imgui.SameLine()
-                if imgui.Button(mode == "FARM" and active_res_id == mid and "Стоп FARM##rmode_" .. mid or "Старт FARM по этому ресу##rmode_" .. mid, imgui.ImVec2(210, 28)) then
+                if imgui.Button(mode == "FARM" and active_res_id == mid and "Стоп FARM##rmode_" .. mid or "Старт FARM##rmode_" .. mid, imgui.ImVec2(155, 26)) then
                     if mode == "FARM" and active_res_id == mid then
                         setMode("OFF")
                     else
@@ -1692,7 +1736,7 @@ function imgui.OnDrawFrame()
                     end
                 end
                 imgui.SameLine()
-                if imgui.Button("Записать коорд. объекта##capobj_" .. mid, imgui.ImVec2(205, 28)) then
+                if imgui.Button("Записать объект##capobj_" .. mid, imgui.ImVec2(175, 26)) then
                     local px, py, pz = getCharCoordinates(PLAYER_PED)
                     local all_objs = getAllObjects()
                     local best_o, best_d = nil, 12.0
@@ -1713,9 +1757,9 @@ function imgui.OnDrawFrame()
                         addCoordToResource(r, best_o.x, best_o.y, best_o.z)
                     end
                 end
+                imgui.EndChild()
 
-                imgui.Separator()
-                drawPointsTableForResource(r, now_ts, 390)
+                drawPointsTableForResource(r, now_ts, 0)
             end
         end
 
